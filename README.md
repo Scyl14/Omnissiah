@@ -1,4 +1,4 @@
-# Phalanx
+# Omnissiah
 
 Lightweight, fully local AI-powered host scanner for Windows and Linux.
 
@@ -55,7 +55,7 @@ Zimmerman tools are **not** included. They are downloaded on demand.
 
 ## Settings
 
-Stored in `~/.phalanx/settings.json`.
+Stored in `~/.omnissiah/settings.json`.
 
 - `auto_approve` (bool): if true, malicious actions are executed immediately.
 
