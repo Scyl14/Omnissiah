@@ -11,11 +11,11 @@ from core.ai.prompts import TRIAGE_PROMPT
 from core.config import DEFAULT_OLLAMA_MODEL, LOGS_DIR, TOOLS_DIR
 from core.db.manager import DatabaseManager
 from core.scanner.clamav import ClamAVScanner
-from core.scanner.namescan import NameScanner
 from core.scanner.osquery_scanner import OSQueryScanner
 from core.scanner.yara_scanner import YaraScanner
 from core.scanner.zimmerman import ZimmermanScanner
 from core.settings import Settings
+from core.tools.rules_sync import ensure_detection_content
 
 
 OLLAMA_URL = "http://127.0.0.1:11434/api/generate"
@@ -29,7 +29,6 @@ class ScannerAgent:
         self.executor = ActionExecutor()
         self.last_summary = ""
         self.scanners = {
-            "filename": NameScanner(TOOLS_DIR),
             "clamav": ClamAVScanner(TOOLS_DIR),
             "yara": YaraScanner(TOOLS_DIR),
             "osquery": OSQueryScanner(TOOLS_DIR),
@@ -53,15 +52,20 @@ class ScannerAgent:
         scan_type = "full_aggressive" if full_aggressive else "full_system"
         scan_id = self.db.create_scan(scan_type, paths)
 
+        try:
+            content_note = ensure_detection_content()
+        except Exception as exc:
+            content_note = f"rules_sync=error:{exc}"
+
         all_findings = []
-        engine_notes = []
-        order = ["filename", "clamav", "yara", "osquery"]
+        engine_notes = [content_note]
+        order = ["clamav", "yara", "osquery"]
         if full_aggressive:
             order.append("zimmerman")
 
         for name in order:
             scanner = self.scanners[name]
-            if name != "filename" and not scanner.is_available():
+            if not scanner.is_available():
                 engine_notes.append(f"{name}=missing")
                 continue
             try:
@@ -74,7 +78,8 @@ class ScannerAgent:
             all_findings.extend(findings)
             status = getattr(scanner, "last_status", "ok")
             if status not in ("ok", "capped", "not_run"):
-                engine_notes.append(f"{name}={status}")
+                detail = getattr(scanner, "last_error", "") or status
+                engine_notes.append(f"{name}={status}:{detail[:80]}")
             else:
                 engine_notes.append(f"{name}=ok:{len(findings)}")
 

@@ -1,10 +1,15 @@
-"""YARA scanner wrapper."""
+"""YARA scanner wrapper.
+
+Rules come from Neo23x0/signature-base, synced into the user data directory.
+The old one-rule hacktool file is not used when that ruleset is present.
+"""
 
 import shutil
 import subprocess
 from pathlib import Path
-from typing import List, Dict, Any
+from typing import List, Dict, Any, Optional
 
+from core.tools.rules_sync import SIGNATURE_BASE_DIR
 from .base import BaseScanner
 
 
@@ -22,54 +27,70 @@ class YaraScanner(BaseScanner):
             return "yara"
         return "yara"
 
-    def _rule_files(self) -> List[Path]:
-        roots = [
-            Path(__file__).resolve().parents[2] / "rules",
-            self.tools_dir / "yara" / "rules",
-        ]
-        for directory in self.search_dirs():
-            roots.append(directory / "yara" / "rules")
-        files = []
-        seen = set()
-        for root in roots:
-            if not root.exists():
+    def _rules_dir(self) -> Path:
+        return SIGNATURE_BASE_DIR / "yara"
+
+    def _build_index(self, rules_dir: Path) -> Optional[Path]:
+        skip = set()
+        listing = rules_dir / "external-variable-rules.txt"
+        if listing.exists():
+            for line in listing.read_text(encoding="utf-8", errors="ignore").splitlines():
+                line = line.strip()
+                if line and not line.startswith("#"):
+                    skip.add(Path(line).name.lower())
+
+        chosen = []
+        for path in sorted(rules_dir.glob("*.yar")):
+            if path.name.startswith("_"):
                 continue
-            for path in list(root.glob("*.yar")) + list(root.glob("*.yara")):
-                key = str(path).lower()
-                if key not in seen:
-                    seen.add(key)
-                    files.append(path)
-        return files
+            if path.name.lower() in skip:
+                continue
+            chosen.append(path)
+        if not chosen:
+            return None
+
+        index = rules_dir / "_omnissiah_index.yar"
+        body = "\n".join(f'include "{path.name}"' for path in chosen)
+        index.write_text(body + "\n", encoding="utf-8")
+        return index
 
     def scan(self, paths: List[str]) -> List[Dict[str, Any]]:
         self.last_status = "ok"
         self.last_error = ""
-        findings = []
         if not self.is_available():
             self.last_status = "missing"
-            return findings
+            return []
 
-        rule_files = self._rule_files()
-        if not rule_files:
+        rules_dir = self._rules_dir()
+        if not rules_dir.exists():
             self.last_status = "no_rules"
-            self.last_error = "No YARA rules found"
-            return findings
+            self.last_error = "signature-base YARA rules are not installed"
+            return []
+
+        index = self._build_index(rules_dir)
+        if index is None:
+            self.last_status = "no_rules"
+            self.last_error = "No usable YARA files in signature-base"
+            return []
 
         binary = self._get_binary()
+        findings = []
         for path in paths:
             if not Path(path).exists():
                 continue
-            for rule_file in rule_files:
-                cmd = [binary, "-r", str(rule_file), path]
-                try:
-                    result = subprocess.run(cmd, capture_output=True, text=True, timeout=3600)
-                    findings.extend(self._parse_output(result.stdout))
-                except subprocess.TimeoutExpired:
-                    self.last_status = "timeout"
-                    self.last_error = f"YARA timed out on {path}"
-                except Exception as exc:
+            cmd = [binary, "-w", "-r", str(index), path]
+            try:
+                result = subprocess.run(cmd, capture_output=True, text=True, timeout=7200)
+                findings.extend(self._parse_output(result.stdout))
+                if result.returncode not in (0, 1) and not findings:
                     self.last_status = "error"
-                    self.last_error = str(exc)
+                    self.last_error = (result.stderr or "YARA failed")[:500]
+            except subprocess.TimeoutExpired:
+                self.last_status = "timeout"
+                self.last_error = f"YARA timed out on {path}"
+            except Exception as exc:
+                self.last_status = "error"
+                self.last_error = str(exc)
         return findings
 
     def _parse_output(self, output: str) -> List[Dict[str, Any]]:
@@ -88,7 +109,7 @@ class YaraScanner(BaseScanner):
                     path=file_path.strip(),
                     rule=rule_name.strip(),
                     risk="high",
-                    details={"raw": line},
+                    details={"ruleset": "Neo23x0/signature-base"},
                 )
             )
         return findings
