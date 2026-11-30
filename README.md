@@ -71,6 +71,12 @@ Dopo ogni scan l’LLM risponde con uno di questi 3 stati:
 2. **Suspicious Behaviour** — segnala file/processi sospetti all’attenzione dell’utente, ma **non** propone azioni di eradication.
 3. **Malicious Activity** — l’LLM è sicuro. Segnala la minaccia e propone azioni di eradication (Action Pending).
 
+## Settings
+
+Settings are stored in `~/.agentic-host-scanner/settings.json`.
+
+- `auto_approve` (bool): if `true`, malicious actions are executed immediately without user confirmation.
+
 ## Architecture Overview
 
 - **Detection layer**: ClamAV, YARA, OSQuery (+ Zimmerman suite on-demand per Full Aggressive Scan)
@@ -80,20 +86,17 @@ Dopo ogni scan l’LLM risponde con uno di questi 3 stati:
 
 ## Status
 
-Core + full UI + real scanners + action execution:
+Core + full UI + real scanners + action execution + settings:
 - SQLite schema + Database manager (whitelist, last 10 scans, Action Pending)
 - Real scanner wrappers: ClamAV, YARA, OSQuery (+ Zimmerman skeleton)
-- AI agent orchestrator with real Ollama integration and 3 clear response states
-- System tray app with:
-  - Notifications
-  - Action Pending window (approve → execute, reject)
-  - Color-coded Scan History
-  - **Whitelist management window**
+- AI agent orchestrator with real Ollama integration, 3 clear response states, and **auto-approve support**
+- System tray app with notifications, Action Pending, color-coded History, and Whitelist window
 - Action Executor (delete / quarantine / kill_process)
-- Improved installer skeletons (Windows portable Python + Linux venv)
+- Settings manager (`auto_approve`)
+- Installers with Ollama download + model pull (and system package install on Linux)
 - Prompt template, configuration, requirements
 
-Next: finalize tool download logic in installers and optional auto-approve setting.
+Next: complete tool download URLs in installers and optional Zimmerman on-demand downloader.
 
 ## License
 
