@@ -17,7 +17,6 @@ from core.tools.zimmerman_downloader import ZimmermanDownloader
 from core.watcher.download_watcher import DownloadWatcher
 from app.desktop_pet import DesktopPet
 
-# UI modules require tkinter; import lazily
 try:
     from app.ui import ActionPendingWindow, HistoryWindow, WhitelistWindow, WatchedFoldersWindow
     UI_AVAILABLE = True
@@ -50,7 +49,7 @@ class TrayApp:
         try:
             notification.notify(
                 title=title,
-                message=message,
+                message=message[:220],
                 app_name="Omnissiah",
                 timeout=8,
             )
@@ -64,11 +63,11 @@ class TrayApp:
         folders.extend(self.settings.watched_folders)
         seen = set()
         result = []
-        for f in folders:
-            p = Path(f)
-            if p.exists() and p.is_dir() and str(p) not in seen:
-                seen.add(str(p))
-                result.append(str(p))
+        for folder in folders:
+            path = Path(folder)
+            if path.exists() and path.is_dir() and str(path) not in seen:
+                seen.add(str(path))
+                result.append(str(path))
         return result
 
     def start_watcher(self):
@@ -78,11 +77,7 @@ class TrayApp:
 
         def on_download(path: str):
             self.notify("Download detected", f"Scanning new file: {Path(path).name}")
-            threading.Thread(
-                target=self._do_scan,
-                args=([path], False),
-                daemon=True,
-            ).start()
+            threading.Thread(target=self._do_scan, args=([path], False), daemon=True).start()
 
         self.watcher = DownloadWatcher(folders, on_download)
         self.watcher.start()
@@ -91,43 +86,29 @@ class TrayApp:
         while self.running:
             pending = self.db.get_pending_actions()
             if pending:
-                self.notify(
-                    "Action Pending",
-                    f"There are {len(pending)} actions waiting for approval."
-                )
+                self.notify("Action Pending", f"There are {len(pending)} actions waiting for approval.")
             time.sleep(60)
 
     def run_manual_scan(self, icon, item):
-        self.notify("Scan", "Starting manual scan...")
-        threading.Thread(
-            target=self._do_scan,
-            args=(DEFAULT_SCAN_PATHS, False),
-            daemon=True
-        ).start()
+        self.notify("Scan", "Starting full system scan. This can take a while.")
+        threading.Thread(target=self._do_scan, args=(DEFAULT_SCAN_PATHS, False), daemon=True).start()
 
     def run_full_aggressive(self, icon, item):
         if not self.agent.scanners["zimmerman"].is_available():
             self.notify("Full Aggressive Scan", "Activate the feature first by downloading the tools.")
             return
         self.notify("Full Aggressive Scan", "Starting aggressive scan...")
-        threading.Thread(
-            target=self._do_scan,
-            args=(DEFAULT_SCAN_PATHS, True),
-            daemon=True
-        ).start()
+        threading.Thread(target=self._do_scan, args=(DEFAULT_SCAN_PATHS, True), daemon=True).start()
 
     def activate_full_scan(self, icon, item):
         downloader = ZimmermanDownloader()
         if downloader.is_downloaded():
             self.notify("Full Aggressive Scan", "Zimmerman tools already downloaded.")
             return
-
         self.notify("Download", "Downloading Zimmerman tools...")
 
         def do_download():
-            success, msg = downloader.download_all(
-                progress_callback=lambda m: self.notify("Download", m)
-            )
+            success, msg = downloader.download_all(progress_callback=lambda message: self.notify("Download", message))
             if success:
                 self.notify("Completed", "Zimmerman tools downloaded. Full Aggressive Scan is now available.")
             else:
@@ -138,9 +119,15 @@ class TrayApp:
     def _do_scan(self, paths, full_aggressive):
         try:
             scan_id = self.agent.run_scan(paths, full_aggressive=full_aggressive)
-            self.notify("Scan completed", f"Scan #{scan_id} finished. Check history.")
-        except Exception as e:
-            self.notify("Scan error", str(e))
+            summary = self.agent.last_summary or f"Scan #{scan_id} finished."
+            title = "Scan completed"
+            if summary.startswith("Malicious"):
+                title = "Malicious Activity"
+            elif summary.startswith("Suspicious"):
+                title = "Suspicious Behaviour"
+            self.notify(title, summary)
+        except Exception as exc:
+            self.notify("Scan error", str(exc))
 
     def toggle_pet(self, icon, item):
         current = self.settings.enable_desktop_pet
@@ -210,33 +197,22 @@ class TrayApp:
             pystray.MenuItem("Whitelist", self.show_whitelist),
             pystray.MenuItem("Watched Folders", self.show_watched_folders),
         ]
-
         if os.name == "nt":
-            menu_items.append(pystray.MenuItem("Desktop Pet", self.toggle_pet, checked=lambda i: self.settings.enable_desktop_pet))
-
+            menu_items.append(
+                pystray.MenuItem("Desktop Pet", self.toggle_pet, checked=lambda i: self.settings.enable_desktop_pet)
+            )
         menu_items.append(pystray.MenuItem("Quit", self.quit_app))
-
         menu = pystray.Menu(*menu_items)
-
-        self.icon = pystray.Icon(
-            "omnissiah",
-            self.create_icon(),
-            "Omnissiah",
-            menu,
-        )
-
+        self.icon = pystray.Icon("omnissiah", self.create_icon(), "Omnissiah", menu)
         threading.Thread(target=self.check_pending_actions, daemon=True).start()
         self.start_watcher()
-
         if self.pet and self.settings.enable_desktop_pet:
             self.pet.start()
-
         self.icon.run()
 
 
 def main():
-    app = TrayApp()
-    app.run()
+    TrayApp().run()
 
 
 if __name__ == "__main__":
