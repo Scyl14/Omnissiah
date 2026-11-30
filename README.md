@@ -63,6 +63,14 @@ Feature opzionale e manuale, attivabile dall’utente nelle impostazioni.
 
 (Output normalizzato in JSON/CSV prima di essere passato al modello locale.)
 
+## LLM Response States
+
+Dopo ogni scan l’LLM risponde con uno di questi 3 stati:
+
+1. **No threats Found** — summary esattamente "No threats Found". Nessuna azione.
+2. **Suspicious Behaviour** — segnala file/processi sospetti all’attenzione dell’utente, ma **non** propone azioni di eradication.
+3. **Malicious Activity** — l’LLM è sicuro. Segnala la minaccia e propone azioni di eradication (Action Pending).
+
 ## Architecture Overview
 
 - **Detection layer**: ClamAV, YARA, OSQuery (+ Zimmerman suite on-demand per Full Aggressive Scan)
@@ -75,15 +83,11 @@ Feature opzionale e manuale, attivabile dall’utente nelle impostazioni.
 Core + UI functional:
 - SQLite schema + Database manager (whitelist, last 10 scans, Action Pending)
 - Scanner wrappers skeletons: ClamAV, YARA, OSQuery, Zimmerman
-- AI agent orchestrator with real Ollama integration
-- **System tray app** with:
-  - Manual scan and Full Aggressive Scan
-  - Notifications
-  - **Action Pending window** (approve/reject)
-  - **Scan History window** (last 10 scans)
+- AI agent orchestrator with real Ollama integration and **3 clear response states**
+- System tray app with notifications, Action Pending window, and Scan History window
 - Prompt template, configuration, installer skeletons, requirements
 
-Next: implement real scanner logic (ClamAV/YARA/OSQuery wrappers) and the auto-cleanup execution of approved actions.
+Next: implement real scanner logic (ClamAV/YARA/OSQuery wrappers) and the execution of approved actions.
 
 ## License
 
