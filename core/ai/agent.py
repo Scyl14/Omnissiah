@@ -61,7 +61,9 @@ class ScannerAgent:
             else:
                 self._save_actions(scan_id, actions)
 
-        self.db.finish_scan(scan_id, files_scanned=0, detections=len(filtered), ai_summary=summary)
+        # Rough file count (one per path for now)
+        files_scanned = max(len(paths), len(all_findings))
+        self.db.finish_scan(scan_id, files_scanned=files_scanned, detections=len(filtered), ai_summary=summary)
 
         return scan_id
 
@@ -108,10 +110,10 @@ class ScannerAgent:
             return status, summary, actions
 
         except Exception as e:
-            return "error", f"Errore durante l'analisi AI: {e}", []
+            return "error", f"AI analysis error: {e}", []
 
     def _save_findings(self, scan_id: int, findings: List[Dict[str, Any]]):
-        pass
+        self.db.save_findings(scan_id, findings)
 
     def _save_actions(self, scan_id: int, actions: List[Dict[str, Any]]):
         for act in actions:
