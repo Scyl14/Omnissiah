@@ -30,6 +30,17 @@ A simple installer that the user runs with administrative privileges. It then au
 - Whitelist management
 - Scan history (last 10 results, color-coded)
 - Full Aggressive Scan (Windows, on-demand Zimmerman tools)
+- **Desktop Pet** (Windows only) — servoskull overlay that shows notifications
+
+## Desktop Pet (Windows)
+
+Optional transparent, borderless overlay of a servoskull.
+
+- Always on top, no background, no window box
+- Shows a speech bubble when notifications arrive
+- Occasionally moves around the desktop
+- Can be toggled from the tray menu (**Desktop Pet**)
+- Controlled by `enable_desktop_pet` and `pet_movement` in settings
 
 ## Download Watcher
 
@@ -83,6 +94,8 @@ Stored in `~/.omnissiah/settings.json`.
 
 - `auto_approve` (bool): if true, malicious actions are executed immediately.
 - `watched_folders` (list of paths): extra folders to monitor for downloads (Downloads is always watched).
+- `enable_desktop_pet` (bool): show the servoskull desktop pet (Windows).
+- `pet_movement` (bool): allow the pet to move around the desktop.
 
 ## Packaging
 
@@ -98,6 +111,7 @@ Functional prototype with:
 - Real scanner wrappers (ClamAV, YARA, OSQuery, **Zimmerman**)
 - Local LLM integration (Ollama) with 3 response states
 - Tray app + Action Pending + Whitelist + History + Watched Folders
+- **Desktop Pet** (Windows, transparent overlay)
 - Action executor (delete / quarantine / kill)
 - **Download watcher** (automatic scan on new files)
 - On-demand Zimmerman downloader + real scanner implementation
