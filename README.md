@@ -55,17 +55,16 @@ Zimmerman tools are **not** included. They are downloaded on demand.
 
 ## Uninstall
 
-Complete removal scripts are provided:
+Complete removal scripts that restore the system as much as possible:
 
 - **Windows**: `installers/windows/uninstall.ps1` (run as Administrator)
 - **Linux**: `installers/linux/uninstall.sh` (run with sudo)
 
 These scripts remove:
-- Application files
-- User data and settings (`~/.omnissiah`)
+- Application files and user data (`~/.omnissiah`)
 - Persistence (Scheduled Task / systemd service)
-
-System packages (Ollama, ClamAV, etc.) are left installed. Remove them manually if no longer needed.
+- Ollama (including the model)
+- Detection tools (ClamAV, YARA, OSQuery) on Linux
 
 ## Settings
 
@@ -89,7 +88,7 @@ Functional prototype with:
 - Tray app + Action Pending + Whitelist + History
 - Action executor (delete / quarantine / kill)
 - On-demand Zimmerman downloader
-- Installers, uninstallers, and packaging scripts
+- Installers, complete uninstallers, and packaging scripts
 
 ## License
 
