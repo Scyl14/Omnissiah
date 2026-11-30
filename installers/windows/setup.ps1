@@ -15,35 +15,62 @@ if (-not (Test-Path "$PythonDir\python.exe")) {
     $pyZip = "$env:TEMP\python-embed.zip"
     Invoke-WebRequest -Uri $pyUrl -OutFile $pyZip
     Expand-Archive -Path $pyZip -DestinationPath $PythonDir -Force
-    # Enable site-packages
     $pth = Get-ChildItem $PythonDir -Filter "python*._pth" | Select-Object -First 1
     if ($pth) {
         (Get-Content $pth.FullName) -replace "#import site", "import site" | Set-Content $pth.FullName
     }
-    # Install pip
     $getPip = "$env:TEMP\get-pip.py"
     Invoke-WebRequest -Uri "https://bootstrap.pypa.io/get-pip.py" -OutFile $getPip
     & "$PythonDir\python.exe" $getPip
 }
 
-# 2. Clone / update repo (placeholder — in production download release)
+# 2. Application files
 Write-Host "Setting up application files..."
-# TODO: git clone or download release zip into $InstallDir
+# TODO: download latest release or git clone
 
-# 3. Install Python dependencies
+# 3. Python dependencies
 Write-Host "Installing Python dependencies..."
 & "$PythonDir\python.exe" -m pip install -r "$InstallDir\requirements.txt"
 
 # 4. Ollama
-Write-Host "Checking Ollama..."
-# TODO: download Ollama installer if not present and pull model
+Write-Host "Setting up Ollama..."
+$ollamaExe = "$env:LOCALAPPDATA\Programs\Ollama\ollama.exe"
+if (-not (Test-Path $ollamaExe)) {
+    Write-Host "Downloading Ollama installer..."
+    $ollamaInstaller = "$env:TEMP\OllamaSetup.exe"
+    Invoke-WebRequest -Uri "https://ollama.com/download/OllamaSetup.exe" -OutFile $ollamaInstaller
+    Start-Process -FilePath $ollamaInstaller -ArgumentList "/S" -Wait
+}
+# Pull default model
+& $ollamaExe pull qwen2.5:1.5b
 
-# 5. Tools (ClamAV, YARA, OSQuery)
+# 5. Tools
 New-Item -ItemType Directory -Force -Path $ToolsDir | Out-Null
-Write-Host "Tool download placeholders (ClamAV / YARA / OSQuery) will be implemented here."
 
-# 6. Persistence (Scheduled Task)
+# ClamAV (portable)
+$clamDir = "$ToolsDir\clamav"
+if (-not (Test-Path "$clamDir\clamscan.exe")) {
+    Write-Host "Downloading ClamAV..."
+    # TODO: replace with actual latest portable ClamAV URL
+    # Example: https://www.clamav.net/downloads
+}
+
+# YARA
+$yaraDir = "$ToolsDir\yara"
+if (-not (Test-Path "$yaraDir\yara.exe")) {
+    Write-Host "Downloading YARA..."
+    # TODO: download YARA Windows binary
+}
+
+# OSQuery
+$osqDir = "$ToolsDir\osquery"
+if (-not (Test-Path "$osqDir\osqueryi.exe")) {
+    Write-Host "Downloading OSQuery..."
+    # TODO: download OSQuery Windows package
+}
+
+# 6. Persistence
 Write-Host "Configuring startup..."
-# TODO: create scheduled task that runs the tray app at logon
+# TODO: Scheduled Task
 
-Write-Host "Setup completed. You can now run the application." -ForegroundColor Green
+Write-Host "Setup completed." -ForegroundColor Green
