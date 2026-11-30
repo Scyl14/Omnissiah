@@ -75,17 +75,42 @@ Set-Content -Path $Launcher -Value $launcherContent -Encoding UTF8
 
 # --- Detection tools ---
 
-# ClamAV (official zip)
+function Download-File {
+    param($Url, $OutFile)
+    try {
+        Invoke-WebRequest -Uri $Url -OutFile $OutFile -UseBasicParsing -TimeoutSec 120
+        return $true
+    } catch {
+        Write-Host "Failed to download $Url : $_" -ForegroundColor Yellow
+        return $false
+    }
+}
+
+# ClamAV
 $clamDir = "$ToolsDir\clamav"
 New-Item -ItemType Directory -Force -Path $clamDir | Out-Null
 if (-not (Test-Path "$clamDir\clamscan.exe")) {
     Write-Host "Downloading ClamAV..."
     $clamZip = "$env:TEMP\clamav.zip"
-    Invoke-WebRequest -Uri "https://www.clamav.net/downloads/production/clamav-1.5.5.win.x64.zip" -OutFile $clamZip
-    Expand-Archive -Path $clamZip -DestinationPath $clamDir -Force
-    Remove-Item $clamZip
-    if (Test-Path "$clamDir\freshclam.exe") {
-        & "$clamDir\freshclam.exe" --quiet 2>$null
+    $urls = @(
+        "https://www.clamav.net/downloads/production/clamav-1.5.5.win.x64.zip",
+        "https://github.com/Cisco-Talos/clamav/releases/download/clamav-1.5.5/clamav-1.5.5.win.x64.zip"
+    )
+    $ok = $false
+    foreach ($u in $urls) {
+        if (Download-File -Url $u -OutFile $clamZip) {
+            $ok = $true
+            break
+        }
+    }
+    if ($ok) {
+        Expand-Archive -Path $clamZip -DestinationPath $clamDir -Force
+        Remove-Item $clamZip -ErrorAction SilentlyContinue
+        if (Test-Path "$clamDir\freshclam.exe") {
+            & "$clamDir\freshclam.exe" --quiet 2>$null
+        }
+    } else {
+        Write-Host "ClamAV download failed. Place clamscan.exe manually in $clamDir" -ForegroundColor Yellow
     }
 }
 
@@ -95,16 +120,15 @@ New-Item -ItemType Directory -Force -Path $yaraDir | Out-Null
 if (-not (Test-Path "$yaraDir\yara.exe")) {
     Write-Host "Downloading YARA..."
     $yaraZip = "$env:TEMP\yara.zip"
-    Invoke-WebRequest -Uri "https://github.com/VirusTotal/yara/releases/download/v4.5.2/yara-4.5.2-win64.zip" -OutFile $yaraZip -ErrorAction SilentlyContinue
-    if (Test-Path $yaraZip) {
+    if (Download-File -Url "https://github.com/VirusTotal/yara/releases/download/v4.5.2/yara-4.5.2-win64.zip" -OutFile $yaraZip) {
         Expand-Archive -Path $yaraZip -DestinationPath $yaraDir -Force
-        Remove-Item $yaraZip
+        Remove-Item $yaraZip -ErrorAction SilentlyContinue
     } else {
         Write-Host "YARA download failed - place yara.exe manually in $yaraDir" -ForegroundColor Yellow
     }
 }
 
-# Basic YARA rules for common hacktools
+# Basic YARA rules
 $rulesDir = "$yaraDir\rules"
 New-Item -ItemType Directory -Force -Path $rulesDir | Out-Null
 $hacktoolRule = @'
@@ -131,9 +155,12 @@ New-Item -ItemType Directory -Force -Path $osqDir | Out-Null
 if (-not (Test-Path "$osqDir\osqueryi.exe")) {
     Write-Host "Downloading OSQuery..."
     $osqZip = "$env:TEMP\osquery.zip"
-    Invoke-WebRequest -Uri "https://github.com/osquery/osquery/releases/download/5.24.1/osquery-5.24.1.windows_x86_64.zip" -OutFile $osqZip
-    Expand-Archive -Path $osqZip -DestinationPath $osqDir -Force
-    Remove-Item $osqZip
+    if (Download-File -Url "https://github.com/osquery/osquery/releases/download/5.24.1/osquery-5.24.1.windows_x86_64.zip" -OutFile $osqZip) {
+        Expand-Archive -Path $osqZip -DestinationPath $osqDir -Force
+        Remove-Item $osqZip -ErrorAction SilentlyContinue
+    } else {
+        Write-Host "OSQuery download failed - place osqueryi.exe manually in $osqDir" -ForegroundColor Yellow
+    }
 }
 
 # Ollama
@@ -142,7 +169,7 @@ $ollamaExe = "$env:LOCALAPPDATA\Programs\Ollama\ollama.exe"
 if (-not (Test-Path $ollamaExe)) {
     Write-Host "Downloading Ollama..."
     $ollamaInstaller = "$env:TEMP\OllamaSetup.exe"
-    Invoke-WebRequest -Uri "https://ollama.com/download/OllamaSetup.exe" -OutFile $ollamaInstaller
+    Invoke-WebRequest -Uri "https://ollama.com/download/OllamaSetup.exe" -OutFile $ollamaInstaller -UseBasicParsing
     Start-Process -FilePath $ollamaInstaller -ArgumentList "/S" -Wait
     Start-Sleep -Seconds 5
 }
