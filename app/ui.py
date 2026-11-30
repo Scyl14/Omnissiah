@@ -5,11 +5,13 @@ from tkinter import ttk, messagebox
 from typing import Callable, List, Dict, Any
 
 from core.db.manager import DatabaseManager
+from core.actions.executor import ActionExecutor
 
 
 class ActionPendingWindow:
     def __init__(self, db: DatabaseManager, on_update: Callable = None):
         self.db = db
+        self.executor = ActionExecutor()
         self.on_update = on_update
         self.window = tk.Toplevel()
         self.window.title("Action Pending")
@@ -56,39 +58,65 @@ class ActionPendingWindow:
                 ),
             )
 
-    def _selected_id(self):
+    def _selected_action(self):
         sel = self.tree.selection()
         if not sel:
             messagebox.showwarning("Selezione", "Seleziona un'azione.")
             return None
-        return int(self.tree.item(sel[0])["values"][0])
+        values = self.tree.item(sel[0])["values"]
+        return {
+            "id": int(values[0]),
+            "action_type": values[1],
+            "command": values[2],
+            "description": values[3],
+        }
 
     def approve(self):
-        action_id = self._selected_id()
-        if action_id is None:
+        action = self._selected_action()
+        if action is None:
             return
+
+        confirm = messagebox.askyesno(
+            "Conferma",
+            f"Vuoi davvero eseguire questa azione?\n\nTipo: {action['action_type']}\nComando: {action['command']}"
+        )
+        if not confirm:
+            return
+
+        success, msg = self.executor.execute(
+            action_type=action["action_type"],
+            command=action["command"],
+            target=action["command"],
+        )
+
+        new_status = "executed" if success else "failed"
         with self.db._conn() as conn:
             conn.execute(
-                "UPDATE actions SET status='approved', resolved_at=datetime('now') WHERE id=?",
-                (action_id,),
+                "UPDATE actions SET status=?, resolved_at=datetime('now') WHERE id=?",
+                (new_status, action["id"]),
             )
             conn.commit()
-        messagebox.showinfo("Approvata", f"Azione {action_id} approvata.")
+
+        if success:
+            messagebox.showinfo("Eseguita", msg)
+        else:
+            messagebox.showerror("Errore", msg)
+
         self.refresh()
         if self.on_update:
             self.on_update()
 
     def reject(self):
-        action_id = self._selected_id()
-        if action_id is None:
+        action = self._selected_action()
+        if action is None:
             return
         with self.db._conn() as conn:
             conn.execute(
                 "UPDATE actions SET status='rejected', resolved_at=datetime('now') WHERE id=?",
-                (action_id,),
+                (action["id"],),
             )
             conn.commit()
-        messagebox.showinfo("Rifiutata", f"Azione {action_id} rifiutata.")
+        messagebox.showinfo("Rifiutata", f"Azione {action['id']} rifiutata.")
         self.refresh()
         if self.on_update:
             self.on_update()
@@ -101,11 +129,6 @@ class HistoryWindow:
         self.window.title("Storico Scan (ultimi 10)")
         self.window.geometry("850x450")
         self.window.attributes("-topmost", True)
-
-        style = ttk.Style()
-        style.configure("NoThreat.Treeview", background="#e8f5e9")
-        style.configure("Suspicious.Treeview", background="#fff8e1")
-        style.configure("Malicious.Treeview", background="#ffebee")
 
         self.tree = ttk.Treeview(
             self.window,
