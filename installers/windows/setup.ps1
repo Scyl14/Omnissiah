@@ -84,7 +84,6 @@ if (-not (Test-Path "$clamDir\clamscan.exe")) {
     Invoke-WebRequest -Uri "https://www.clamav.net/downloads/production/clamav-1.5.5.win.x64.zip" -OutFile $clamZip
     Expand-Archive -Path $clamZip -DestinationPath $clamDir -Force
     Remove-Item $clamZip
-    # Update signatures
     if (Test-Path "$clamDir\freshclam.exe") {
         & "$clamDir\freshclam.exe" --quiet 2>$null
     }
@@ -96,13 +95,12 @@ New-Item -ItemType Directory -Force -Path $yaraDir | Out-Null
 if (-not (Test-Path "$yaraDir\yara.exe")) {
     Write-Host "Downloading YARA..."
     $yaraZip = "$env:TEMP\yara.zip"
-    # Official Windows binary from VirusTotal/yara releases
     Invoke-WebRequest -Uri "https://github.com/VirusTotal/yara/releases/download/v4.5.2/yara-4.5.2-win64.zip" -OutFile $yaraZip -ErrorAction SilentlyContinue
     if (Test-Path $yaraZip) {
         Expand-Archive -Path $yaraZip -DestinationPath $yaraDir -Force
         Remove-Item $yaraZip
     } else {
-        Write-Host "YARA download failed — place yara.exe manually in $yaraDir" -ForegroundColor Yellow
+        Write-Host "YARA download failed - place yara.exe manually in $yaraDir" -ForegroundColor Yellow
     }
 }
 
