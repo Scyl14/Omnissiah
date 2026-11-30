@@ -1,5 +1,6 @@
 """System tray application with notifications and Action Pending handling."""
 
+import os
 import threading
 import time
 from pathlib import Path
@@ -15,6 +16,7 @@ from core.settings import Settings
 from core.tools.zimmerman_downloader import ZimmermanDownloader
 from core.watcher.download_watcher import DownloadWatcher
 from app.ui import ActionPendingWindow, HistoryWindow, WhitelistWindow, WatchedFoldersWindow
+from app.desktop_pet import DesktopPet
 
 
 class TrayApp:
@@ -29,6 +31,7 @@ class TrayApp:
         self.whitelist_window = None
         self.watched_window = None
         self.watcher = None
+        self.pet = DesktopPet(self.settings) if os.name == "nt" else None
 
     def create_icon(self):
         img = Image.new("RGB", (64, 64), color=(30, 30, 30))
@@ -47,11 +50,12 @@ class TrayApp:
             )
         except Exception:
             pass
+        if self.pet and self.settings.enable_desktop_pet:
+            self.pet.show_message(f"{title}: {message}")
 
     def _get_watched_folders(self):
         folders = [str(Path.home() / "Downloads")]
         folders.extend(self.settings.watched_folders)
-        # Deduplicate and keep only existing dirs
         seen = set()
         result = []
         for f in folders:
@@ -132,6 +136,14 @@ class TrayApp:
         except Exception as e:
             self.notify("Scan error", str(e))
 
+    def toggle_pet(self, icon, item):
+        current = self.settings.enable_desktop_pet
+        self.settings.set("enable_desktop_pet", not current)
+        if not current and self.pet:
+            self.pet.start()
+        elif self.pet:
+            self.pet.stop()
+
     def show_pending(self, icon, item):
         if self.pending_window is None or not self.pending_window.window.winfo_exists():
             self.pending_window = ActionPendingWindow(self.db)
@@ -164,10 +176,12 @@ class TrayApp:
         self.running = False
         if self.watcher:
             self.watcher.stop()
+        if self.pet:
+            self.pet.stop()
         icon.stop()
 
     def run(self):
-        menu = pystray.Menu(
+        menu_items = [
             pystray.MenuItem("Manual Scan", self.run_manual_scan),
             pystray.MenuItem("Activate Full Aggressive Scan", self.activate_full_scan),
             pystray.MenuItem("Full Aggressive Scan", self.run_full_aggressive),
@@ -175,8 +189,14 @@ class TrayApp:
             pystray.MenuItem("History", self.show_history),
             pystray.MenuItem("Whitelist", self.show_whitelist),
             pystray.MenuItem("Watched Folders", self.show_watched_folders),
-            pystray.MenuItem("Quit", self.quit_app),
-        )
+        ]
+
+        if os.name == "nt":
+            menu_items.append(pystray.MenuItem("Desktop Pet", self.toggle_pet, checked=lambda i: self.settings.enable_desktop_pet))
+
+        menu_items.append(pystray.MenuItem("Quit", self.quit_app))
+
+        menu = pystray.Menu(*menu_items)
 
         self.icon = pystray.Icon(
             "omnissiah",
@@ -187,6 +207,9 @@ class TrayApp:
 
         threading.Thread(target=self.check_pending_actions, daemon=True).start()
         self.start_watcher()
+
+        if self.pet and self.settings.enable_desktop_pet:
+            self.pet.start()
 
         self.icon.run()
 
