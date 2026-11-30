@@ -80,15 +80,20 @@ Dopo ogni scan l’LLM risponde con uno di questi 3 stati:
 
 ## Status
 
-Core + UI + real scanners + action execution:
+Core + full UI + real scanners + action execution:
 - SQLite schema + Database manager (whitelist, last 10 scans, Action Pending)
 - Real scanner wrappers: ClamAV, YARA, OSQuery (+ Zimmerman skeleton)
 - AI agent orchestrator with real Ollama integration and 3 clear response states
-- System tray app with notifications, Action Pending window, and color-coded Scan History
-- **Action Executor**: when the user approves an action, it is actually executed (delete / quarantine / kill_process)
-- Prompt template, configuration, installer skeletons, requirements
+- System tray app with:
+  - Notifications
+  - Action Pending window (approve → execute, reject)
+  - Color-coded Scan History
+  - **Whitelist management window**
+- Action Executor (delete / quarantine / kill_process)
+- Improved installer skeletons (Windows portable Python + Linux venv)
+- Prompt template, configuration, requirements
 
-Next: improve installer scripts (portable Python + tool download) and add whitelist management UI.
+Next: finalize tool download logic in installers and optional auto-approve setting.
 
 ## License
 
