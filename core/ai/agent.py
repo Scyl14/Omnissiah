@@ -35,27 +35,24 @@ class ScannerAgent:
 
         all_findings = []
 
-        # Always run core scanners
         for name in ["clamav", "yara", "osquery"]:
             scanner = self.scanners[name]
             if scanner.is_available():
                 findings = scanner.scan(paths)
                 all_findings.extend(findings)
 
-        # Zimmerman only if full aggressive and available
         if full_aggressive and self.scanners["zimmerman"].is_available():
             findings = self.scanners["zimmerman"].scan(paths)
             all_findings.extend(findings)
 
-        # Filter whitelist
         filtered = self._filter_whitelist(all_findings)
 
-        # Analyze with local LLM
-        summary, actions = self._analyze_with_llm(filtered)
+        status, summary, actions = self._analyze_with_llm(filtered)
 
-        # Persist findings and proposed actions
         self._save_findings(scan_id, filtered)
-        self._save_actions(scan_id, actions)
+        if status == "malicious":
+            self._save_actions(scan_id, actions)
+
         self.db.finish_scan(scan_id, files_scanned=0, detections=len(filtered), ai_summary=summary)
 
         return scan_id
@@ -71,10 +68,10 @@ class ScannerAgent:
                 result.append(f)
         return result
 
-    def _analyze_with_llm(self, findings: List[Dict[str, Any]]) -> tuple[str, List[Dict[str, Any]]]:
-        """Call local Ollama and return (summary, list of actions)."""
+    def _analyze_with_llm(self, findings: List[Dict[str, Any]]) -> tuple[str, str, List[Dict[str, Any]]]:
+        """Call local Ollama and return (status, summary, actions)."""
         if not findings:
-            return "Nessuna minaccia rilevata.", []
+            return "no_threats", "No threats Found", []
 
         prompt = TRIAGE_PROMPT.format(findings=json.dumps(findings, indent=2, ensure_ascii=False))
 
@@ -94,22 +91,28 @@ class ScannerAgent:
             raw = data.get("response", "{}")
             parsed = json.loads(raw)
 
-            summary = parsed.get("summary", "Analisi completata.")
-            actions = parsed.get("actions", [])
-            return summary, actions
+            status = parsed.get("status", "no_threats")
+            summary = parsed.get("summary", "No threats Found")
+            actions = parsed.get("actions", []) if status == "malicious" else []
+
+            # Enforce clean output for no_threats
+            if status == "no_threats":
+                summary = "No threats Found"
+
+            return status, summary, actions
 
         except Exception as e:
-            return f"Errore durante l'analisi AI: {e}", []
+            return "error", f"Errore durante l'analisi AI: {e}", []
 
     def _save_findings(self, scan_id: int, findings: List[Dict[str, Any]]):
-        # TODO: insert into findings table (placeholder for now)
+        # TODO: insert into findings table
         pass
 
     def _save_actions(self, scan_id: int, actions: List[Dict[str, Any]]):
-        """Create Action Pending entries from the LLM response."""
+        """Create Action Pending only for malicious status."""
         for act in actions:
-            action_type = act.get("action_type", "ignore")
-            if action_type == "ignore":
+            action_type = act.get("action_type")
+            if not action_type or action_type == "ignore":
                 continue
             self.db.create_action(
                 scan_id=scan_id,
