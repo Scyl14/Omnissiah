@@ -1,7 +1,7 @@
-"""Simple Tkinter windows for Action Pending and Scan History."""
+"""Simple Tkinter windows for Action Pending, Scan History and Whitelist."""
 
 import tkinter as tk
-from tkinter import ttk, messagebox
+from tkinter import ttk, messagebox, simpledialog
 from typing import Callable, List, Dict, Any
 
 from core.db.manager import DatabaseManager
@@ -198,3 +198,83 @@ class HistoryWindow:
                 ),
                 tags=(status,),
             )
+
+
+class WhitelistWindow:
+    def __init__(self, db: DatabaseManager):
+        self.db = db
+        self.window = tk.Toplevel()
+        self.window.title("Whitelist")
+        self.window.geometry("750x420")
+        self.window.attributes("-topmost", True)
+
+        self.tree = ttk.Treeview(
+            self.window,
+            columns=("id", "path", "hash", "rule", "reason"),
+            show="headings",
+        )
+        self.tree.heading("id", text="ID")
+        self.tree.heading("path", text="Percorso")
+        self.tree.heading("hash", text="SHA256")
+        self.tree.heading("rule", text="Regola")
+        self.tree.heading("reason", text="Motivo")
+        self.tree.column("id", width=40)
+        self.tree.column("path", width=250)
+        self.tree.column("hash", width=120)
+        self.tree.column("rule", width=120)
+        self.tree.column("reason", width=180)
+        self.tree.pack(fill=tk.BOTH, expand=True, padx=10, pady=10)
+
+        btn_frame = tk.Frame(self.window)
+        btn_frame.pack(pady=8)
+
+        tk.Button(btn_frame, text="Aggiungi percorso", command=self.add_path).pack(side=tk.LEFT, padx=5)
+        tk.Button(btn_frame, text="Aggiungi regola", command=self.add_rule).pack(side=tk.LEFT, padx=5)
+        tk.Button(btn_frame, text="Rimuovi selezionato", command=self.remove).pack(side=tk.LEFT, padx=5)
+        tk.Button(btn_frame, text="Aggiorna", command=self.refresh).pack(side=tk.LEFT, padx=5)
+
+        self.refresh()
+
+    def refresh(self):
+        for item in self.tree.get_children():
+            self.tree.delete(item)
+        with self.db._conn() as conn:
+            conn.row_factory = __import__("sqlite3").Row
+            cur = conn.execute("SELECT * FROM whitelist ORDER BY id DESC")
+            for row in cur.fetchall():
+                self.tree.insert(
+                    "",
+                    tk.END,
+                    values=(
+                        row["id"],
+                        row["path"] or "",
+                        (row["hash_sha256"] or "")[:16] + "..." if row["hash_sha256"] else "",
+                        row["rule_name"] or "",
+                        row["reason"] or "",
+                    ),
+                )
+
+    def add_path(self):
+        path = simpledialog.askstring("Whitelist", "Percorso da aggiungere:")
+        if path:
+            reason = simpledialog.askstring("Motivo", "Motivo (opzionale):") or ""
+            self.db.add_to_whitelist(path=path, reason=reason)
+            self.refresh()
+
+    def add_rule(self):
+        rule = simpledialog.askstring("Whitelist", "Nome regola da ignorare:")
+        if rule:
+            reason = simpledialog.askstring("Motivo", "Motivo (opzionale):") or ""
+            self.db.add_to_whitelist(rule=rule, reason=reason)
+            self.refresh()
+
+    def remove(self):
+        sel = self.tree.selection()
+        if not sel:
+            messagebox.showwarning("Selezione", "Seleziona una voce.")
+            return
+        item_id = int(self.tree.item(sel[0])["values"][0])
+        with self.db._conn() as conn:
+            conn.execute("DELETE FROM whitelist WHERE id=?", (item_id,))
+            conn.commit()
+        self.refresh()
