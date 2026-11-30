@@ -80,14 +80,18 @@ Dopo ogni scan l’LLM risponde con uno di questi 3 stati:
 
 ## Status
 
-Core + UI functional:
+Core + UI + real scanners:
 - SQLite schema + Database manager (whitelist, last 10 scans, Action Pending)
-- Scanner wrappers skeletons: ClamAV, YARA, OSQuery, Zimmerman
-- AI agent orchestrator with real Ollama integration and **3 clear response states**
-- System tray app with notifications, Action Pending window, and Scan History window
+- **Real scanner wrappers**:
+  - ClamAV (recursive scan of infected files, max 50MB)
+  - YARA (scans with rules from tools/yara/rules)
+  - OSQuery (suspicious processes, startup items, recent downloads)
+  - Zimmerman skeleton (on-demand)
+- AI agent orchestrator with real Ollama integration and 3 clear response states
+- System tray app with notifications, Action Pending window (approve/reject), and color-coded Scan History
 - Prompt template, configuration, installer skeletons, requirements
 
-Next: implement real scanner logic (ClamAV/YARA/OSQuery wrappers) and the execution of approved actions.
+Next: execution of approved actions (delete/quarantine) and improved installer logic.
 
 ## License
 
