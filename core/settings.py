@@ -1,9 +1,9 @@
-"""Simple JSON settings for Phalanx."""
+"""Simple JSON settings for Omnissiah."""
 
 import json
 from pathlib import Path
 
-SETTINGS_PATH = Path.home() / ".phalanx" / "settings.json"
+SETTINGS_PATH = Path.home() / ".omnissiah" / "settings.json"
 
 DEFAULTS = {
     "auto_approve": False,
