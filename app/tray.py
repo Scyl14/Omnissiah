@@ -11,6 +11,7 @@ from plyer import notification
 from core.db.manager import DatabaseManager
 from core.ai.agent import ScannerAgent
 from core.config import DEFAULT_SCAN_PATHS
+from app.ui import ActionPendingWindow, HistoryWindow
 
 
 class TrayApp:
@@ -19,6 +20,8 @@ class TrayApp:
         self.agent = ScannerAgent(self.db)
         self.icon = None
         self.running = True
+        self.pending_window = None
+        self.history_window = None
 
     def create_icon(self):
         # Simple generated icon
@@ -76,10 +79,19 @@ class TrayApp:
         except Exception as e:
             self.notify("Errore scan", str(e))
 
+    def show_pending(self, icon, item):
+        if self.pending_window is None or not self.pending_window.window.winfo_exists():
+            self.pending_window = ActionPendingWindow(self.db)
+        else:
+            self.pending_window.window.lift()
+            self.pending_window.refresh()
+
     def show_history(self, icon, item):
-        scans = self.db.get_recent_scans(10)
-        # TODO: open a proper window. For now just notify the count.
-        self.notify("Storico", f"Ultimi {len(scans)} scan disponibili.")
+        if self.history_window is None or not self.history_window.window.winfo_exists():
+            self.history_window = HistoryWindow(self.db)
+        else:
+            self.history_window.window.lift()
+            self.history_window.refresh()
 
     def quit_app(self, icon, item):
         self.running = False
@@ -89,6 +101,7 @@ class TrayApp:
         menu = pystray.Menu(
             pystray.MenuItem("Scan manuale", self.run_manual_scan),
             pystray.MenuItem("Full Aggressive Scan", self.run_full_aggressive),
+            pystray.MenuItem("Action Pending", self.show_pending),
             pystray.MenuItem("Storico", self.show_history),
             pystray.MenuItem("Esci", self.quit_app),
         )
