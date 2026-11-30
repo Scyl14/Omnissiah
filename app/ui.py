@@ -1,0 +1,142 @@
+"""Simple Tkinter windows for Action Pending and Scan History."""
+
+import tkinter as tk
+from tkinter import ttk, messagebox
+from typing import Callable, List, Dict, Any
+
+from core.db.manager import DatabaseManager
+
+
+class ActionPendingWindow:
+    def __init__(self, db: DatabaseManager, on_update: Callable = None):
+        self.db = db
+        self.on_update = on_update
+        self.window = tk.Toplevel()
+        self.window.title("Action Pending")
+        self.window.geometry("700x400")
+        self.window.attributes("-topmost", True)
+
+        self.tree = ttk.Treeview(
+            self.window,
+            columns=("id", "type", "command", "description"),
+            show="headings",
+        )
+        self.tree.heading("id", text="ID")
+        self.tree.heading("type", text="Tipo")
+        self.tree.heading("command", text="Comando")
+        self.tree.heading("description", text="Descrizione")
+        self.tree.column("id", width=50)
+        self.tree.column("type", width=100)
+        self.tree.column("command", width=250)
+        self.tree.column("description", width=250)
+        self.tree.pack(fill=tk.BOTH, expand=True, padx=10, pady=10)
+
+        btn_frame = tk.Frame(self.window)
+        btn_frame.pack(pady=10)
+
+        tk.Button(btn_frame, text="Approva selezionata", command=self.approve).pack(side=tk.LEFT, padx=5)
+        tk.Button(btn_frame, text="Rifiuta selezionata", command=self.reject).pack(side=tk.LEFT, padx=5)
+        tk.Button(btn_frame, text="Aggiorna", command=self.refresh).pack(side=tk.LEFT, padx=5)
+
+        self.refresh()
+
+    def refresh(self):
+        for item in self.tree.get_children():
+            self.tree.delete(item)
+        actions = self.db.get_pending_actions()
+        for a in actions:
+            self.tree.insert(
+                "",
+                tk.END,
+                values=(
+                    a["id"],
+                    a["action_type"],
+                    a["command"][:80],
+                    a["description"][:80] if a["description"] else "",
+                ),
+            )
+
+    def _selected_id(self):
+        sel = self.tree.selection()
+        if not sel:
+            messagebox.showwarning("Selezione", "Seleziona un'azione.")
+            return None
+        return int(self.tree.item(sel[0])["values"][0])
+
+    def approve(self):
+        action_id = self._selected_id()
+        if action_id is None:
+            return
+        # TODO: actually execute the command here (with confirmation)
+        with self.db._conn() as conn:
+            conn.execute(
+                "UPDATE actions SET status='approved', resolved_at=datetime('now') WHERE id=?",
+                (action_id,),
+            )
+            conn.commit()
+        messagebox.showinfo("Approvata", f"Azione {action_id} approvata.")
+        self.refresh()
+        if self.on_update:
+            self.on_update()
+
+    def reject(self):
+        action_id = self._selected_id()
+        if action_id is None:
+            return
+        with self.db._conn() as conn:
+            conn.execute(
+                "UPDATE actions SET status='rejected', resolved_at=datetime('now') WHERE id=?",
+                (action_id,),
+            )
+            conn.commit()
+        messagebox.showinfo("Rifiutata", f"Azione {action_id} rifiutata.")
+        self.refresh()
+        if self.on_update:
+            self.on_update()
+
+
+class HistoryWindow:
+    def __init__(self, db: DatabaseManager):
+        self.db = db
+        self.window = tk.Toplevel()
+        self.window.title("Storico Scan (ultimi 10)")
+        self.window.geometry("800x450")
+        self.window.attributes("-topmost", True)
+
+        self.tree = ttk.Treeview(
+            self.window,
+            columns=("id", "started", "type", "detections", "summary"),
+            show="headings",
+        )
+        self.tree.heading("id", text="ID")
+        self.tree.heading("started", text="Inizio")
+        self.tree.heading("type", text="Tipo")
+        self.tree.heading("detections", text="Rilevamenti")
+        self.tree.heading("summary", text="Riassunto AI")
+        self.tree.column("id", width=40)
+        self.tree.column("started", width=150)
+        self.tree.column("type", width=120)
+        self.tree.column("detections", width=90)
+        self.tree.column("summary", width=350)
+        self.tree.pack(fill=tk.BOTH, expand=True, padx=10, pady=10)
+
+        tk.Button(self.window, text="Aggiorna", command=self.refresh).pack(pady=5)
+
+        self.refresh()
+
+    def refresh(self):
+        for item in self.tree.get_children():
+            self.tree.delete(item)
+        scans = self.db.get_recent_scans(10)
+        for s in scans:
+            self.tree.insert(
+                "",
+                tk.END,
+                values=(
+                    s["id"],
+                    s["started_at"][:19].replace("T", " "),
+                    s["scan_type"],
+                    s["detections"],
+                    (s["ai_summary"] or "")[:100],
+                ),
+            )
