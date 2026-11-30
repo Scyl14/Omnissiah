@@ -49,8 +49,7 @@ Optional feature activated from the tray menu.
 - Click **"Activate Full Aggressive Scan"** to download Zimmerman tools on demand.
 - Once downloaded, **"Full Aggressive Scan"** becomes available.
 - Normal scans stay lightweight (ClamAV + YARA + OSQuery only).
-
-Included tools: PECmd, AmcacheParser, AppCompatCacheParser, SBECmd, JLECmd.
+- The Full Aggressive Scan runs PECmd, AmcacheParser, AppCompatCacheParser, SBECmd and JLECmd and normalizes their CSV output into findings.
 
 ## Installer
 
@@ -96,12 +95,12 @@ PyInstaller scripts in `packaging/`:
 
 Functional prototype with:
 
-- Real scanner wrappers (ClamAV, YARA, OSQuery)
+- Real scanner wrappers (ClamAV, YARA, OSQuery, **Zimmerman**)
 - Local LLM integration (Ollama) with 3 response states
 - Tray app + Action Pending + Whitelist + History + Watched Folders
 - Action executor (delete / quarantine / kill)
 - **Download watcher** (automatic scan on new files)
-- On-demand Zimmerman downloader
+- On-demand Zimmerman downloader + real scanner implementation
 - Installers, complete uninstallers, and packaging scripts
 - Findings are saved in the database
 
