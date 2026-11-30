@@ -53,6 +53,20 @@ Single script (PowerShell on Windows, Bash on Linux) that:
 
 Zimmerman tools are **not** included. They are downloaded on demand.
 
+## Uninstall
+
+Complete removal scripts are provided:
+
+- **Windows**: `installers/windows/uninstall.ps1` (run as Administrator)
+- **Linux**: `installers/linux/uninstall.sh` (run with sudo)
+
+These scripts remove:
+- Application files
+- User data and settings (`~/.omnissiah`)
+- Persistence (Scheduled Task / systemd service)
+
+System packages (Ollama, ClamAV, etc.) are left installed. Remove them manually if no longer needed.
+
 ## Settings
 
 Stored in `~/.omnissiah/settings.json`.
@@ -75,7 +89,7 @@ Functional prototype with:
 - Tray app + Action Pending + Whitelist + History
 - Action executor (delete / quarantine / kill)
 - On-demand Zimmerman downloader
-- Installers and packaging scripts
+- Installers, uninstallers, and packaging scripts
 
 ## License
 
