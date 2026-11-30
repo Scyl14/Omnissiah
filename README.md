@@ -26,17 +26,38 @@ The goal is a simple installer that the user runs with administrative privileges
 - "Action Pending" flow for cleanup (delete/quarantine) with user approval
 - Scan history (last 10 results retained)
 - Settings for automatic vs manual cleanup
+- **Full Aggressive Scan** (Windows, on-demand only)
+
+## Full Aggressive Scan (Windows)
+
+Feature opzionale e manuale, attivabile dall’utente nelle impostazioni.
+
+- Nelle **Impostazioni** → sezione "Scan avanzati": pulsante **"Attiva Full Aggressive Scan"**.
+- Al primo utilizzo i tool di Eric Zimmerman vengono scaricati on-demand (non sono inclusi nell’installer).
+- Una volta scaricati, si sblocca la voce **"Run Full Aggressive Scan"**.
+- Lo scan normale resta sempre leggero (solo ClamAV + YARA + OSQuery).
+- Il Full Aggressive Scan aggiunge i parser forensi di Zimmerman per un’analisi più approfondita.
+
+### Tool Zimmerman inclusi (proposta iniziale)
+
+- Prefetch Parser
+- AmcacheParser
+- AppCompatCacheParser (Shimcache)
+- ShellBags
+- JumpLists / LNK parsing
+
+(Output normalizzato in JSON/CSV prima di essere passato al modello locale.)
 
 ## Architecture Overview
 
-- **Detection layer**: ClamAV, YARA, OSQuery
+- **Detection layer**: ClamAV, YARA, OSQuery (+ Zimmerman suite on-demand per Full Aggressive Scan)
 - **AI layer**: Small local model via Ollama (tool-calling capable)
 - **App layer**: Cross-platform desktop app (Tauri or Python + system tray)
 - **Installers**: Self-contained setup that downloads dependencies and configures persistence
 
 ## Status
 
-Early stage — repository initialized. Core design and architecture defined. Implementation starting next.
+Early stage — repository initialized. Core design and architecture defined. Full Aggressive Scan design locked. Implementation starting next.
 
 ## License
 
