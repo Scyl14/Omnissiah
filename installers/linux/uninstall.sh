@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
-# Omnissiah - Linux Uninstaller
+# Omnissiah - Linux Uninstaller (Complete)
 # Run with sudo
+# Removes the application, user data, service, Ollama, and detection tools.
 
 set -e
 
@@ -8,7 +9,7 @@ INSTALL_DIR="/opt/omnissiah"
 APP_DIR="$HOME/.omnissiah"
 SERVICE_NAME="omnissiah"
 
-echo "Uninstalling Omnissiah..."
+echo "Uninstalling Omnissiah (complete removal)..."
 
 # 1. Stop and disable systemd service
 echo "Removing systemd service..."
@@ -29,9 +30,22 @@ if [ -d "$APP_DIR" ]; then
     rm -rf "$APP_DIR"
 fi
 
-# 4. Optional: remove Ollama model
-# ollama rm qwen2.5:1.5b 2>/dev/null || true
+# 4. Remove Ollama
+if command -v ollama >/dev/null; then
+    echo "Removing Ollama..."
+    systemctl stop ollama 2>/dev/null || true
+    systemctl disable ollama 2>/dev/null || true
+    rm -f /usr/local/bin/ollama /usr/bin/ollama 2>/dev/null || true
+    rm -rf /usr/share/ollama /var/lib/ollama ~/.ollama 2>/dev/null || true
+fi
 
-echo "Omnissiah has been uninstalled."
-echo "Note: System packages (ClamAV, YARA, OSQuery, Ollama) were left installed."
-echo "Remove them manually with your package manager if no longer needed."
+# 5. Remove detection tools (best effort)
+echo "Removing detection tools..."
+if command -v apt-get >/dev/null; then
+    apt-get remove -y clamav clamav-daemon yara osquery 2>/dev/null || true
+    apt-get autoremove -y 2>/dev/null || true
+elif command -v dnf >/dev/null; then
+    dnf remove -y clamav yara osquery 2>/dev/null || true
+fi
+
+echo "Omnissiah and related components have been completely removed."
