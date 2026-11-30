@@ -1,6 +1,7 @@
 """AI agent that orchestrates scanners and decides actions."""
 
 import json
+import requests
 from typing import List, Dict, Any
 from pathlib import Path
 
@@ -10,11 +11,16 @@ from core.scanner.yara_scanner import YaraScanner
 from core.scanner.osquery_scanner import OSQueryScanner
 from core.scanner.zimmerman import ZimmermanScanner
 from core.config import TOOLS_DIR, DEFAULT_OLLAMA_MODEL
+from core.ai.prompts import TRIAGE_PROMPT
+
+
+OLLAMA_URL = "http://127.0.0.1:11434/api/generate"
 
 
 class ScannerAgent:
-    def __init__(self, db: DatabaseManager):
+    def __init__(self, db: DatabaseManager, model: str = DEFAULT_OLLAMA_MODEL):
         self.db = db
+        self.model = model
         self.scanners = {
             "clamav": ClamAVScanner(TOOLS_DIR),
             "yara": YaraScanner(TOOLS_DIR),
@@ -44,12 +50,13 @@ class ScannerAgent:
         # Filter whitelist
         filtered = self._filter_whitelist(all_findings)
 
-        # TODO: send filtered findings to local LLM for triage and action proposals
-        ai_summary = self._analyze_with_llm(filtered)
+        # Analyze with local LLM
+        summary, actions = self._analyze_with_llm(filtered)
 
         # Persist findings and proposed actions
         self._save_findings(scan_id, filtered)
-        self.db.finish_scan(scan_id, files_scanned=0, detections=len(filtered), ai_summary=ai_summary)
+        self._save_actions(scan_id, actions)
+        self.db.finish_scan(scan_id, files_scanned=0, detections=len(filtered), ai_summary=summary)
 
         return scan_id
 
@@ -64,13 +71,49 @@ class ScannerAgent:
                 result.append(f)
         return result
 
-    def _analyze_with_llm(self, findings: List[Dict[str, Any]]) -> str:
-        """Placeholder for Ollama call."""
+    def _analyze_with_llm(self, findings: List[Dict[str, Any]]) -> tuple[str, List[Dict[str, Any]]]:
+        """Call local Ollama and return (summary, list of actions)."""
         if not findings:
-            return "Nessuna minaccia rilevata."
-        # TODO: call Ollama with structured prompt + findings
-        return f"Rilevati {len(findings)} elementi sospetti. Analisi AI in corso."
+            return "Nessuna minaccia rilevata.", []
+
+        prompt = TRIAGE_PROMPT.format(findings=json.dumps(findings, indent=2, ensure_ascii=False))
+
+        try:
+            resp = requests.post(
+                OLLAMA_URL,
+                json={
+                    "model": self.model,
+                    "prompt": prompt,
+                    "stream": False,
+                    "format": "json",
+                },
+                timeout=180,
+            )
+            resp.raise_for_status()
+            data = resp.json()
+            raw = data.get("response", "{}")
+            parsed = json.loads(raw)
+
+            summary = parsed.get("summary", "Analisi completata.")
+            actions = parsed.get("actions", [])
+            return summary, actions
+
+        except Exception as e:
+            return f"Errore durante l'analisi AI: {e}", []
 
     def _save_findings(self, scan_id: int, findings: List[Dict[str, Any]]):
-        # TODO: insert into findings table
+        # TODO: insert into findings table (placeholder for now)
         pass
+
+    def _save_actions(self, scan_id: int, actions: List[Dict[str, Any]]):
+        """Create Action Pending entries from the LLM response."""
+        for act in actions:
+            action_type = act.get("action_type", "ignore")
+            if action_type == "ignore":
+                continue
+            self.db.create_action(
+                scan_id=scan_id,
+                action_type=action_type,
+                command=act.get("command", ""),
+                description=act.get("description", ""),
+            )
