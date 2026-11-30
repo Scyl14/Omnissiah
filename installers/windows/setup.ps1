@@ -1,12 +1,12 @@
-# Agentic Host Scanner - Windows Installer (Complete)
+# Omnissiah - Windows Installer
 # Run as Administrator
 
 $ErrorActionPreference = "Stop"
-$InstallDir = "$env:ProgramFiles\AgenticHostScanner"
+$InstallDir = "$env:ProgramFiles\Omnissiah"
 $ToolsDir = "$InstallDir\tools"
-$AppExe = "$InstallDir\AgenticHostScanner.exe"
+$AppExe = "$InstallDir\Omnissiah.exe"
 
-Write-Host "Agentic Host Scanner - Windows setup starting..." -ForegroundColor Cyan
+Write-Host "Omnissiah - Windows setup starting..." -ForegroundColor Cyan
 
 New-Item -ItemType Directory -Force -Path $InstallDir, $ToolsDir | Out-Null
 
@@ -14,9 +14,9 @@ New-Item -ItemType Directory -Force -Path $InstallDir, $ToolsDir | Out-Null
 if (-not (Test-Path $AppExe)) {
     Write-Host "Downloading application..."
     # TODO: replace with actual GitHub release asset URL
-    # $appUrl = "https://github.com/Scyl14/agentic-host-scanner/releases/latest/download/AgenticHostScanner.exe"
+    # $appUrl = "https://github.com/Scyl14/Omnissiah/releases/latest/download/Omnissiah.exe"
     # Invoke-WebRequest -Uri $appUrl -OutFile $AppExe
-    Write-Host "[Placeholder] Copy your built AgenticHostScanner.exe to $InstallDir" -ForegroundColor Yellow
+    Write-Host "[Placeholder] Copy your built Omnissiah.exe to $InstallDir" -ForegroundColor Yellow
 }
 
 # 2. Ollama
@@ -42,7 +42,6 @@ $clamDir = "$ToolsDir\clamav"
 New-Item -ItemType Directory -Force -Path $clamDir | Out-Null
 if (-not (Test-Path "$clamDir\clamscan.exe")) {
     Write-Host "ClamAV: please place portable clamscan.exe in $clamDir" -ForegroundColor Yellow
-    # Example future URL: Invoke-WebRequest ...
 }
 
 # YARA
@@ -61,7 +60,7 @@ if (-not (Test-Path "$osqDir\osqueryi.exe")) {
 
 # 4. Persistence - Scheduled Task at logon
 Write-Host "Configuring startup..."
-$taskName = "AgenticHostScanner"
+$taskName = "Omnissiah"
 $action = New-ScheduledTaskAction -Execute $AppExe
 $trigger = New-ScheduledTaskTrigger -AtLogOn
 $principal = New-ScheduledTaskPrincipal -UserId $env:USERNAME -LogonType Interactive -RunLevel Limited
