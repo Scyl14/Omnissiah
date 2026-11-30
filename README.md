@@ -12,13 +12,14 @@ A simple installer that the user runs with administrative privileges. It then au
 ## Core Principles
 
 - Fully local — no cloud dependency
-- Minimal resource usage — small models, on-demand loading, scoped scans
+- Minimal resource usage — small models, on-demand loading, low-priority scans
 - User in control — AI proposes actions; user approves or rejects (optional auto mode)
 - Cross-platform — Windows + Linux
 - Open-source stack
 
 ## Features
 
+- **Full system scan by default** (entire drive, low priority)
 - Periodic and on-demand scans
 - **Automatic scan on download** (watches Downloads folder + optional extra folders)
 - Local AI triage with 3 clear states:
@@ -31,6 +32,15 @@ A simple installer that the user runs with administrative privileges. It then au
 - Scan history (last 10 results, color-coded)
 - Full Aggressive Scan (Windows, on-demand Zimmerman tools)
 - **Desktop Pet** (Windows only) — servoskull overlay that shows notifications
+
+## Full System Scan
+
+By default every scan covers the entire system drive (`C:\` on Windows, `/` on Linux).
+
+- Process priority is lowered so the PC remains usable
+- Some high-noise system paths are excluded (e.g. `WinSxS`, `/proc`)
+- ClamAV + YARA + OSQuery run on every scan
+- Zimmerman tools are used only when **Full Aggressive Scan** is explicitly requested
 
 ## Desktop Pet (Windows)
 
@@ -59,8 +69,8 @@ Optional feature activated from the tray menu.
 
 - Click **"Activate Full Aggressive Scan"** to download Zimmerman tools on demand.
 - Once downloaded, **"Full Aggressive Scan"** becomes available.
-- Normal scans stay lightweight (ClamAV + YARA + OSQuery only).
-- The Full Aggressive Scan runs PECmd, AmcacheParser, AppCompatCacheParser, SBECmd and JLECmd and normalizes their CSV output into findings.
+- Normal scans stay focused on ClamAV + YARA + OSQuery.
+- The Full Aggressive Scan also runs PECmd, AmcacheParser, AppCompatCacheParser, SBECmd and JLECmd.
 
 ## Installer
 
@@ -113,6 +123,7 @@ Functional prototype with:
 - **Desktop Pet** (Windows, transparent overlay, static idle)
 - Action executor (delete / quarantine / kill)
 - **Download watcher** (automatic scan on new files)
+- **Full system scan** (low priority, entire drive)
 - On-demand Zimmerman downloader + real scanner implementation
 - Installers, complete uninstallers, and packaging scripts
 - Findings are saved in the database
