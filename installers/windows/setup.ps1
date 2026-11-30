@@ -7,7 +7,7 @@ $InstallDir = "$env:ProgramFiles\Omnissiah"
 $ToolsDir = "$InstallDir\tools"
 $PythonDir = "$InstallDir\python"
 $SourceDir = "$InstallDir\src"
-$AppEntry = "$SourceDir\app\tray.py"
+$Launcher = "$InstallDir\launcher.py"
 
 Write-Host "Omnissiah - Windows setup starting..." -ForegroundColor Cyan
 
@@ -44,9 +44,21 @@ if (-not (Test-Path "$SourceDir\.git")) {
 # 3. Install Python dependencies
 Write-Host "Installing Python packages..."
 & $pythonExe -m pip install --upgrade pip
-& $pythonExe -m pip install pystray pillow plyer
+& $pythonExe -m pip install pystray pillow plyer requests watchdog
 
-# 4. Ollama
+# 4. Create launcher
+$launcherContent = @"
+import sys
+import os
+src = r'$SourceDir'
+sys.path.insert(0, src)
+os.chdir(src)
+from app.tray import main
+main()
+"@
+Set-Content -Path $Launcher -Value $launcherContent -Encoding UTF8
+
+# 5. Ollama
 Write-Host "Setting up Ollama..."
 $ollamaExe = "$env:LOCALAPPDATA\Programs\Ollama\ollama.exe"
 if (-not (Test-Path $ollamaExe)) {
@@ -62,15 +74,15 @@ if (Test-Path $ollamaExe) {
     & $ollamaExe pull qwen2.5:1.5b
 }
 
-# 5. Tools folders (placeholders)
+# 6. Tools folders (placeholders)
 foreach ($tool in @("clamav", "yara", "osquery")) {
     New-Item -ItemType Directory -Force -Path "$ToolsDir\$tool" | Out-Null
 }
 
-# 6. Persistence - Scheduled Task
+# 7. Persistence - Scheduled Task
 Write-Host "Configuring startup..."
 $taskName = "Omnissiah"
-$action = New-ScheduledTaskAction -Execute $pythonExe -Argument "`"$AppEntry`"" -WorkingDirectory $SourceDir
+$action = New-ScheduledTaskAction -Execute $pythonExe -Argument "`"$Launcher`"" -WorkingDirectory $SourceDir
 $trigger = New-ScheduledTaskTrigger -AtLogOn
 $principal = New-ScheduledTaskPrincipal -UserId $env:USERNAME -LogonType Interactive -RunLevel Limited
 $settings = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -StartWhenAvailable
@@ -78,7 +90,7 @@ $settings = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoi
 Unregister-ScheduledTask -TaskName $taskName -Confirm:$false -ErrorAction SilentlyContinue
 Register-ScheduledTask -TaskName $taskName -Action $action -Trigger $trigger -Principal $principal -Settings $settings -Force | Out-Null
 
-# 7. Create user data dir
+# 8. Create user data dir
 $userDir = "$env:USERPROFILE\.omnissiah"
 New-Item -ItemType Directory -Force -Path $userDir | Out-Null
 
