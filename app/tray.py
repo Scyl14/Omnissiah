@@ -11,6 +11,7 @@ from plyer import notification
 from core.db.manager import DatabaseManager
 from core.ai.agent import ScannerAgent
 from core.config import DEFAULT_SCAN_PATHS
+from core.tools.zimmerman_downloader import ZimmermanDownloader
 from app.ui import ActionPendingWindow, HistoryWindow, WhitelistWindow
 
 
@@ -62,7 +63,7 @@ class TrayApp:
 
     def run_full_aggressive(self, icon, item):
         if not self.agent.scanners["zimmerman"].is_available():
-            self.notify("Full Aggressive Scan", "Feature non ancora attivata. Vai nelle impostazioni.")
+            self.notify("Full Aggressive Scan", "Prima attiva la feature scaricando i tool.")
             return
         self.notify("Full Aggressive Scan", "Avvio scan approfondito...")
         threading.Thread(
@@ -70,6 +71,25 @@ class TrayApp:
             args=(DEFAULT_SCAN_PATHS, True),
             daemon=True
         ).start()
+
+    def activate_full_scan(self, icon, item):
+        downloader = ZimmermanDownloader()
+        if downloader.is_downloaded():
+            self.notify("Full Aggressive Scan", "Tool Zimmerman già scaricati.")
+            return
+
+        self.notify("Download", "Scaricamento tool Zimmerman in corso...")
+
+        def do_download():
+            success, msg = downloader.download_all(
+                progress_callback=lambda m: self.notify("Download", m)
+            )
+            if success:
+                self.notify("Completato", "Tool Zimmerman scaricati. Ora puoi eseguire il Full Aggressive Scan.")
+            else:
+                self.notify("Errore", msg)
+
+        threading.Thread(target=do_download, daemon=True).start()
 
     def _do_scan(self, paths, full_aggressive):
         try:
@@ -106,6 +126,7 @@ class TrayApp:
     def run(self):
         menu = pystray.Menu(
             pystray.MenuItem("Scan manuale", self.run_manual_scan),
+            pystray.MenuItem("Attiva Full Aggressive Scan", self.activate_full_scan),
             pystray.MenuItem("Full Aggressive Scan", self.run_full_aggressive),
             pystray.MenuItem("Action Pending", self.show_pending),
             pystray.MenuItem("Storico", self.show_history),
