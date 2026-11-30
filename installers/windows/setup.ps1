@@ -25,7 +25,6 @@ foreach ($c in $candidates) {
     }
 }
 
-# Fallback to embeddable if no system Python
 if (-not $pythonExe) {
     $PythonDir = "$InstallDir\python"
     New-Item -ItemType Directory -Force -Path $PythonDir | Out-Null
@@ -57,7 +56,7 @@ if (-not (Test-Path "$SourceDir\.git")) {
     Pop-Location
 }
 
-# Install dependencies
+# Install Python dependencies
 Write-Host "Installing Python packages..."
 & $pythonExe -m pip install --upgrade pip
 & $pythonExe -m pip install pystray pillow plyer requests watchdog
@@ -73,6 +72,71 @@ from app.tray import main
 main()
 "@
 Set-Content -Path $Launcher -Value $launcherContent -Encoding UTF8
+
+# --- Detection tools ---
+
+# ClamAV (official zip)
+$clamDir = "$ToolsDir\clamav"
+New-Item -ItemType Directory -Force -Path $clamDir | Out-Null
+if (-not (Test-Path "$clamDir\clamscan.exe")) {
+    Write-Host "Downloading ClamAV..."
+    $clamZip = "$env:TEMP\clamav.zip"
+    Invoke-WebRequest -Uri "https://www.clamav.net/downloads/production/clamav-1.5.5.win.x64.zip" -OutFile $clamZip
+    Expand-Archive -Path $clamZip -DestinationPath $clamDir -Force
+    Remove-Item $clamZip
+    # Update signatures
+    if (Test-Path "$clamDir\freshclam.exe") {
+        & "$clamDir\freshclam.exe" --quiet 2>$null
+    }
+}
+
+# YARA
+$yaraDir = "$ToolsDir\yara"
+New-Item -ItemType Directory -Force -Path $yaraDir | Out-Null
+if (-not (Test-Path "$yaraDir\yara.exe")) {
+    Write-Host "Downloading YARA..."
+    $yaraZip = "$env:TEMP\yara.zip"
+    # Official Windows binary from VirusTotal/yara releases
+    Invoke-WebRequest -Uri "https://github.com/VirusTotal/yara/releases/download/v4.5.2/yara-4.5.2-win64.zip" -OutFile $yaraZip -ErrorAction SilentlyContinue
+    if (Test-Path $yaraZip) {
+        Expand-Archive -Path $yaraZip -DestinationPath $yaraDir -Force
+        Remove-Item $yaraZip
+    } else {
+        Write-Host "YARA download failed — place yara.exe manually in $yaraDir" -ForegroundColor Yellow
+    }
+}
+
+# Basic YARA rules for common hacktools
+$rulesDir = "$yaraDir\rules"
+New-Item -ItemType Directory -Force -Path $rulesDir | Out-Null
+$hacktoolRule = @'
+rule Hacktool_Mimikatz_SafetyKatz_Rubeus {
+    meta:
+        description = "Common credential dumping and Kerberos attack tools"
+        author = "Omnissiah"
+    strings:
+        $s1 = "mimikatz" nocase
+        $s2 = "sekurlsa" nocase
+        $s3 = "SafetyKatz" nocase
+        $s4 = "Rubeus" nocase
+        $s5 = "kerberoast" nocase
+        $s6 = "lsadump" nocase
+    condition:
+        any of them
+}
+'@
+Set-Content -Path "$rulesDir\hacktools.yar" -Value $hacktoolRule -Encoding UTF8
+
+# OSQuery
+$osqDir = "$ToolsDir\osquery"
+New-Item -ItemType Directory -Force -Path $osqDir | Out-Null
+if (-not (Test-Path "$osqDir\osqueryi.exe")) {
+    Write-Host "Downloading OSQuery..."
+    $osqZip = "$env:TEMP\osquery.zip"
+    Invoke-WebRequest -Uri "https://github.com/osquery/osquery/releases/download/5.24.1/osquery-5.24.1.windows_x86_64.zip" -OutFile $osqZip
+    Expand-Archive -Path $osqZip -DestinationPath $osqDir -Force
+    Remove-Item $osqZip
+}
 
 # Ollama
 Write-Host "Setting up Ollama..."
@@ -90,12 +154,7 @@ if (Test-Path $ollamaExe) {
     & $ollamaExe pull qwen2.5:1.5b
 }
 
-# Tools folders
-foreach ($tool in @("clamav", "yara", "osquery")) {
-    New-Item -ItemType Directory -Force -Path "$ToolsDir\$tool" | Out-Null
-}
-
-# Ensure pet assets folder exists
+# Ensure pet assets folder
 New-Item -ItemType Directory -Force -Path "$SourceDir\assets\pet" | Out-Null
 
 # Persistence
@@ -114,7 +173,5 @@ $userDir = "$env:USERPROFILE\.omnissiah"
 New-Item -ItemType Directory -Force -Path $userDir | Out-Null
 
 Write-Host "Setup completed." -ForegroundColor Green
-Write-Host "Place animation frames (frame_*.png) in:"
-Write-Host "  $SourceDir\assets\pet\"
-Write-Host ""
+Write-Host "ClamAV, YARA and OSQuery have been installed in $ToolsDir"
 Write-Host "Start now with: Start-ScheduledTask -TaskName Omnissiah"
