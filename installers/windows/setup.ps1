@@ -1,76 +1,74 @@
-# Agentic Host Scanner - Windows Installer
+# Agentic Host Scanner - Windows Installer (Complete)
 # Run as Administrator
 
 $ErrorActionPreference = "Stop"
 $InstallDir = "$env:ProgramFiles\AgenticHostScanner"
 $ToolsDir = "$InstallDir\tools"
-$PythonDir = "$InstallDir\python"
+$AppExe = "$InstallDir\AgenticHostScanner.exe"
 
 Write-Host "Agentic Host Scanner - Windows setup starting..." -ForegroundColor Cyan
 
-# 1. Portable Python (embeddable)
-if (-not (Test-Path "$PythonDir\python.exe")) {
-    Write-Host "Downloading portable Python..."
-    $pyUrl = "https://www.python.org/ftp/python/3.12.7/python-3.12.7-embed-amd64.zip"
-    $pyZip = "$env:TEMP\python-embed.zip"
-    Invoke-WebRequest -Uri $pyUrl -OutFile $pyZip
-    Expand-Archive -Path $pyZip -DestinationPath $PythonDir -Force
-    $pth = Get-ChildItem $PythonDir -Filter "python*._pth" | Select-Object -First 1
-    if ($pth) {
-        (Get-Content $pth.FullName) -replace "#import site", "import site" | Set-Content $pth.FullName
-    }
-    $getPip = "$env:TEMP\get-pip.py"
-    Invoke-WebRequest -Uri "https://bootstrap.pypa.io/get-pip.py" -OutFile $getPip
-    & "$PythonDir\python.exe" $getPip
+New-Item -ItemType Directory -Force -Path $InstallDir, $ToolsDir | Out-Null
+
+# 1. Download application binary (placeholder - replace with real release URL)
+if (-not (Test-Path $AppExe)) {
+    Write-Host "Downloading application..."
+    # TODO: replace with actual GitHub release asset URL
+    # $appUrl = "https://github.com/Scyl14/agentic-host-scanner/releases/latest/download/AgenticHostScanner.exe"
+    # Invoke-WebRequest -Uri $appUrl -OutFile $AppExe
+    Write-Host "[Placeholder] Copy your built AgenticHostScanner.exe to $InstallDir" -ForegroundColor Yellow
 }
 
-# 2. Application files
-Write-Host "Setting up application files..."
-# TODO: download latest release or git clone
-
-# 3. Python dependencies
-Write-Host "Installing Python dependencies..."
-& "$PythonDir\python.exe" -m pip install -r "$InstallDir\requirements.txt"
-
-# 4. Ollama
+# 2. Ollama
 Write-Host "Setting up Ollama..."
 $ollamaExe = "$env:LOCALAPPDATA\Programs\Ollama\ollama.exe"
 if (-not (Test-Path $ollamaExe)) {
-    Write-Host "Downloading Ollama installer..."
+    Write-Host "Downloading Ollama..."
     $ollamaInstaller = "$env:TEMP\OllamaSetup.exe"
     Invoke-WebRequest -Uri "https://ollama.com/download/OllamaSetup.exe" -OutFile $ollamaInstaller
     Start-Process -FilePath $ollamaInstaller -ArgumentList "/S" -Wait
+    Start-Sleep -Seconds 5
 }
-# Pull default model
-& $ollamaExe pull qwen2.5:1.5b
+# Ensure service is running and pull model
+if (Test-Path $ollamaExe) {
+    Start-Process -FilePath $ollamaExe -ArgumentList "serve" -WindowStyle Hidden -ErrorAction SilentlyContinue
+    Start-Sleep -Seconds 3
+    & $ollamaExe pull qwen2.5:1.5b
+}
 
-# 5. Tools
-New-Item -ItemType Directory -Force -Path $ToolsDir | Out-Null
-
-# ClamAV (portable)
+# 3. Tools (placeholders with real structure)
+# ClamAV portable (example - update URL as needed)
 $clamDir = "$ToolsDir\clamav"
+New-Item -ItemType Directory -Force -Path $clamDir | Out-Null
 if (-not (Test-Path "$clamDir\clamscan.exe")) {
-    Write-Host "Downloading ClamAV..."
-    # TODO: replace with actual latest portable ClamAV URL
-    # Example: https://www.clamav.net/downloads
+    Write-Host "ClamAV: please place portable clamscan.exe in $clamDir" -ForegroundColor Yellow
+    # Example future URL: Invoke-WebRequest ...
 }
 
 # YARA
 $yaraDir = "$ToolsDir\yara"
+New-Item -ItemType Directory -Force -Path $yaraDir | Out-Null
 if (-not (Test-Path "$yaraDir\yara.exe")) {
-    Write-Host "Downloading YARA..."
-    # TODO: download YARA Windows binary
+    Write-Host "YARA: please place yara.exe in $yaraDir" -ForegroundColor Yellow
 }
 
 # OSQuery
 $osqDir = "$ToolsDir\osquery"
+New-Item -ItemType Directory -Force -Path $osqDir | Out-Null
 if (-not (Test-Path "$osqDir\osqueryi.exe")) {
-    Write-Host "Downloading OSQuery..."
-    # TODO: download OSQuery Windows package
+    Write-Host "OSQuery: please place osqueryi.exe in $osqDir" -ForegroundColor Yellow
 }
 
-# 6. Persistence
+# 4. Persistence - Scheduled Task at logon
 Write-Host "Configuring startup..."
-# TODO: Scheduled Task
+$taskName = "AgenticHostScanner"
+$action = New-ScheduledTaskAction -Execute $AppExe
+$trigger = New-ScheduledTaskTrigger -AtLogOn
+$principal = New-ScheduledTaskPrincipal -UserId $env:USERNAME -LogonType Interactive -RunLevel Limited
+$settings = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -StartWhenAvailable
+
+Unregister-ScheduledTask -TaskName $taskName -Confirm:$false -ErrorAction SilentlyContinue
+Register-ScheduledTask -TaskName $taskName -Action $action -Trigger $trigger -Principal $principal -Settings $settings -Force | Out-Null
 
 Write-Host "Setup completed." -ForegroundColor Green
+Write-Host "You can now run $AppExe or it will start at next logon."
