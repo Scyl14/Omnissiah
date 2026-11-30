@@ -6,7 +6,7 @@ from pathlib import Path
 from datetime import datetime
 from typing import List, Optional, Dict, Any
 
-DB_PATH = Path.home() / ".phalanx" / "scanner.db"
+DB_PATH = Path.home() / ".omnissiah" / "scanner.db"
 
 
 class DatabaseManager:
