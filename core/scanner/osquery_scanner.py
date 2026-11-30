@@ -1,9 +1,8 @@
 """OSQuery scanner wrapper for system telemetry."""
 
-import shutil
 import json
+import shutil
 import subprocess
-from pathlib import Path
 from typing import List, Dict, Any
 
 from .base import BaseScanner
@@ -11,87 +10,67 @@ from .base import BaseScanner
 
 class OSQueryScanner(BaseScanner):
     def is_available(self) -> bool:
-        return shutil.which("osqueryi") is not None or (self.tools_dir / "osquery" / "osqueryi.exe").exists()
+        if shutil.which("osqueryi"):
+            return True
+        return self.find_tool("osqueryi.exe", "osqueryi") is not None
 
     def _get_binary(self) -> str:
+        found = self.find_tool("osqueryi.exe", "osqueryi")
+        if found:
+            return str(found)
         if shutil.which("osqueryi"):
             return "osqueryi"
-        win_path = self.tools_dir / "osquery" / "osqueryi.exe"
-        if win_path.exists():
-            return str(win_path)
         return "osqueryi"
 
     def run_query(self, query: str) -> List[Dict[str, Any]]:
-        """Run a single OSQuery SQL query and return results as list of dicts."""
         binary = self._get_binary()
         cmd = [binary, "--json", query]
-
         try:
-            result = subprocess.run(
-                cmd,
-                capture_output=True,
-                text=True,
-                timeout=60,
-            )
+            result = subprocess.run(cmd, capture_output=True, text=True, timeout=90)
             if result.returncode != 0:
+                self.last_error = (result.stderr or result.stdout or "osquery failed").strip()[:300]
                 return []
             data = json.loads(result.stdout or "[]")
             return data if isinstance(data, list) else []
-        except Exception:
+        except Exception as exc:
+            self.last_error = str(exc)
             return []
 
     def scan(self, paths: List[str] = None) -> List[Dict[str, Any]]:
+        self.last_status = "ok"
+        self.last_error = ""
+        if not self.is_available():
+            self.last_status = "missing"
+            return []
+
         findings = []
-
-        # 1. Processes running from suspicious locations
-        suspicious_procs = self.run_query("""
-            SELECT name, path, cmdline, parent
+        rows = self.run_query(
+            """
+            SELECT name, path, cmdline
             FROM processes
-            WHERE path LIKE '%\\Temp\\%' OR path LIKE '%\\Downloads\\%'
-               OR path LIKE '%/tmp/%' OR path LIKE '%/Downloads/%'
-            LIMIT 20;
-        """)
-        for p in suspicious_procs:
+            WHERE LOWER(name) LIKE '%mimikatz%'
+               OR LOWER(name) LIKE '%safetykatz%'
+               OR LOWER(name) LIKE '%rubeus%'
+               OR LOWER(name) LIKE '%nanodump%'
+               OR LOWER(path) LIKE '%\\temp\\%'
+               OR LOWER(path) LIKE '%\\downloads\\%'
+               OR path LIKE '%/tmp/%'
+               OR path LIKE '%/Downloads/%'
+            LIMIT 40;
+            """
+        )
+        if self.last_error and not rows:
+            self.last_status = "error"
+        for row in rows:
+            name = (row.get("name") or "").lower()
+            high = any(token in name for token in ("mimikatz", "safetykatz", "rubeus", "nanodump"))
             findings.append(
                 self.normalize_finding(
                     source="osquery",
-                    path=p.get("path", ""),
-                    rule="suspicious_process_location",
-                    risk="medium",
-                    details=p,
+                    path=row.get("path") or row.get("name") or "",
+                    rule="known_hacktool_process" if high else "suspicious_process_location",
+                    risk="high" if high else "medium",
+                    details=row,
                 )
             )
-
-        # 2. Startup items (Windows) / persistence
-        startup = self.run_query("SELECT * FROM startup_items LIMIT 30;")
-        for item in startup:
-            findings.append(
-                self.normalize_finding(
-                    source="osquery",
-                    path=item.get("path", item.get("name", "")),
-                    rule="startup_item",
-                    risk="low",
-                    details=item,
-                )
-            )
-
-        # 3. Recent files in Downloads (last 7 days) — lightweight context
-        recent = self.run_query("""
-            SELECT path, mtime
-            FROM file
-            WHERE (path LIKE '%Downloads%' OR path LIKE '%\\Downloads\\%')
-              AND mtime > (strftime('%s','now') - 86400 * 7)
-            LIMIT 30;
-        """)
-        for f in recent:
-            findings.append(
-                self.normalize_finding(
-                    source="osquery",
-                    path=f.get("path", ""),
-                    rule="recent_download",
-                    risk="info",
-                    details=f,
-                )
-            )
-
         return findings

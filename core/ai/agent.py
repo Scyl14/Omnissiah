@@ -2,19 +2,20 @@
 
 import json
 import os
-import requests
-from typing import List, Dict, Any
 from pathlib import Path
 
+import requests
+
+from core.actions.executor import ActionExecutor
+from core.ai.prompts import TRIAGE_PROMPT
+from core.config import DEFAULT_OLLAMA_MODEL, LOGS_DIR, TOOLS_DIR
 from core.db.manager import DatabaseManager
 from core.scanner.clamav import ClamAVScanner
-from core.scanner.yara_scanner import YaraScanner
+from core.scanner.namescan import NameScanner
 from core.scanner.osquery_scanner import OSQueryScanner
+from core.scanner.yara_scanner import YaraScanner
 from core.scanner.zimmerman import ZimmermanScanner
-from core.config import TOOLS_DIR, DEFAULT_OLLAMA_MODEL, EXCLUDE_PATHS
-from core.ai.prompts import TRIAGE_PROMPT
 from core.settings import Settings
-from core.actions.executor import ActionExecutor
 
 
 OLLAMA_URL = "http://127.0.0.1:11434/api/generate"
@@ -26,7 +27,9 @@ class ScannerAgent:
         self.model = model
         self.settings = Settings()
         self.executor = ActionExecutor()
+        self.last_summary = ""
         self.scanners = {
+            "filename": NameScanner(TOOLS_DIR),
             "clamav": ClamAVScanner(TOOLS_DIR),
             "yara": YaraScanner(TOOLS_DIR),
             "osquery": OSQueryScanner(TOOLS_DIR),
@@ -34,135 +37,196 @@ class ScannerAgent:
         }
 
     def _set_low_priority(self):
-        """Lower process priority so the scan does not freeze the system."""
         try:
             if os.name == "nt":
                 import ctypes
                 ctypes.windll.kernel32.SetPriorityClass(
-                    ctypes.windll.kernel32.GetCurrentProcess(), 0x00004000  # BELOW_NORMAL
+                    ctypes.windll.kernel32.GetCurrentProcess(), 0x00004000
                 )
             else:
                 os.nice(10)
         except Exception:
             pass
 
-    def _filter_paths(self, paths: List[str]) -> List[str]:
-        """Remove excluded system paths."""
-        result = []
-        for p in paths:
-            skip = False
-            for ex in EXCLUDE_PATHS:
-                if p.startswith(ex) or ex in p:
-                    skip = True
-                    break
-            if not skip:
-                result.append(p)
-        return result or paths
-
-    def run_scan(self, paths: List[str], full_aggressive: bool = False) -> int:
-        """Run a scan and return the scan_id."""
+    def run_scan(self, paths, full_aggressive: bool = False) -> int:
         self._set_low_priority()
-        paths = self._filter_paths(paths)
-
         scan_type = "full_aggressive" if full_aggressive else "full_system"
         scan_id = self.db.create_scan(scan_type, paths)
 
         all_findings = []
+        engine_notes = []
+        order = ["filename", "clamav", "yara", "osquery"]
+        if full_aggressive:
+            order.append("zimmerman")
 
-        for name in ["clamav", "yara", "osquery"]:
+        for name in order:
             scanner = self.scanners[name]
-            if scanner.is_available():
+            if name != "filename" and not scanner.is_available():
+                engine_notes.append(f"{name}=missing")
+                continue
+            try:
                 findings = scanner.scan(paths)
-                all_findings.extend(findings)
-
-        if full_aggressive and self.scanners["zimmerman"].is_available():
-            findings = self.scanners["zimmerman"].scan(paths)
+            except Exception as exc:
+                engine_notes.append(f"{name}=error")
+                scanner.last_status = "error"
+                scanner.last_error = str(exc)
+                continue
             all_findings.extend(findings)
+            status = getattr(scanner, "last_status", "ok")
+            if status not in ("ok", "capped", "not_run"):
+                engine_notes.append(f"{name}={status}")
+            else:
+                engine_notes.append(f"{name}=ok:{len(findings)}")
 
-        filtered = self._filter_whitelist(all_findings)
-
-        status, summary, actions = self._analyze_with_llm(filtered)
+        filtered = self._filter_whitelist(self._dedupe(all_findings))
+        status, summary, actions = self._decide(filtered)
+        if engine_notes:
+            summary = f"{summary} | engines: {', '.join(engine_notes)}"
 
         self._save_findings(scan_id, filtered)
-
         if status == "malicious":
             if self.settings.auto_approve:
                 self._auto_execute_actions(actions)
             else:
                 self._save_actions(scan_id, actions)
 
-        files_scanned = max(len(paths), len(all_findings))
-        self.db.finish_scan(scan_id, files_scanned=files_scanned, detections=len(filtered), ai_summary=summary)
-
+        self.last_summary = summary
+        self._write_log(scan_id, paths, summary, filtered)
+        self.db.finish_scan(
+            scan_id,
+            files_scanned=len(filtered),
+            detections=len(filtered),
+            ai_summary=summary,
+        )
         return scan_id
 
-    def _filter_whitelist(self, findings: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+    def _dedupe(self, findings):
+        unique = []
+        seen = set()
+        for finding in findings:
+            key = (
+                (finding.get("path") or "").lower(),
+                (finding.get("rule_or_signature") or "").lower(),
+                finding.get("source"),
+            )
+            if key in seen:
+                continue
+            seen.add(key)
+            unique.append(finding)
+        return unique
+
+    def _filter_whitelist(self, findings):
         result = []
-        for f in findings:
-            if not self.db.is_whitelisted(
-                path=f.get("path"),
-                sha256=f.get("hash_sha256"),
-                rule=f.get("rule_or_signature")
+        for finding in findings:
+            if self.db.is_whitelisted(
+                path=finding.get("path"),
+                sha256=finding.get("hash_sha256"),
+                rule=finding.get("rule_or_signature"),
             ):
-                result.append(f)
+                continue
+            result.append(finding)
         return result
 
-    def _analyze_with_llm(self, findings: List[Dict[str, Any]]) -> tuple[str, str, List[Dict[str, Any]]]:
+    def _decide(self, findings):
         if not findings:
             return "no_threats", "No threats Found", []
 
-        prompt = TRIAGE_PROMPT.format(findings=json.dumps(findings, indent=2, ensure_ascii=False))
+        high = [item for item in findings if item.get("risk_level") == "high"]
+        medium = [item for item in findings if item.get("risk_level") == "medium"]
+        llm_status, llm_summary, llm_actions = self._analyze_with_llm(findings[:40])
 
+        if high:
+            actions = llm_actions or self._actions_for(high)
+            if llm_status == "malicious" and llm_summary and llm_summary != "No threats Found":
+                summary = llm_summary
+            else:
+                names = ", ".join(Path(item.get("path") or "").name for item in high[:8])
+                summary = f"Malicious Activity: {names}"
+            return "malicious", summary, actions
+
+        if medium:
+            if llm_status in ("suspicious", "malicious") and llm_summary:
+                return llm_status, llm_summary, llm_actions if llm_status == "malicious" else []
+            names = ", ".join(Path(item.get("path") or "").name for item in medium[:8])
+            return "suspicious", f"Suspicious Behaviour: {names}", []
+
+        if llm_status == "no_threats":
+            return "no_threats", "No threats Found", []
+        return llm_status, llm_summary, llm_actions
+
+    def _actions_for(self, findings):
+        actions = []
+        for finding in findings[:20]:
+            target = finding.get("path") or ""
+            if not target:
+                continue
+            actions.append({
+                "action_type": "quarantine",
+                "command": target,
+                "target": target,
+                "description": f"{finding.get('rule_or_signature')} ({finding.get('source')})",
+            })
+        return actions
+
+    def _analyze_with_llm(self, findings):
+        prompt = TRIAGE_PROMPT.format(findings=json.dumps(findings, indent=2, ensure_ascii=False))
         try:
-            resp = requests.post(
+            response = requests.post(
                 OLLAMA_URL,
-                json={
-                    "model": self.model,
-                    "prompt": prompt,
-                    "stream": False,
-                    "format": "json",
-                },
+                json={"model": self.model, "prompt": prompt, "stream": False, "format": "json"},
                 timeout=180,
             )
-            resp.raise_for_status()
-            data = resp.json()
-            raw = data.get("response", "{}")
-            parsed = json.loads(raw)
-
+            response.raise_for_status()
+            parsed = json.loads(response.json().get("response") or "{}")
             status = parsed.get("status", "no_threats")
-            summary = parsed.get("summary", "No threats Found")
+            summary = parsed.get("summary") or "No threats Found"
             actions = parsed.get("actions", []) if status == "malicious" else []
-
             if status == "no_threats":
                 summary = "No threats Found"
-
             return status, summary, actions
+        except Exception as exc:
+            return "error", f"AI analysis error: {exc}", []
 
-        except Exception as e:
-            return "error", f"AI analysis error: {e}", []
-
-    def _save_findings(self, scan_id: int, findings: List[Dict[str, Any]]):
+    def _save_findings(self, scan_id, findings):
         self.db.save_findings(scan_id, findings)
 
-    def _save_actions(self, scan_id: int, actions: List[Dict[str, Any]]):
-        for act in actions:
-            action_type = act.get("action_type")
+    def _save_actions(self, scan_id, actions):
+        for action in actions:
+            action_type = action.get("action_type")
             if not action_type or action_type == "ignore":
                 continue
             self.db.create_action(
                 scan_id=scan_id,
                 action_type=action_type,
-                command=act.get("command", ""),
-                description=act.get("description", ""),
+                command=action.get("command", ""),
+                description=action.get("description", ""),
             )
 
-    def _auto_execute_actions(self, actions: List[Dict[str, Any]]):
-        for act in actions:
-            action_type = act.get("action_type")
+    def _auto_execute_actions(self, actions):
+        for action in actions:
+            action_type = action.get("action_type")
             if not action_type or action_type == "ignore":
                 continue
             self.executor.execute(
                 action_type=action_type,
-                command=act.get("command", ""),
-                target=act.get("command", ""),
+                command=action.get("command", ""),
+                target=action.get("target") or action.get("command", ""),
             )
+
+    def _write_log(self, scan_id, paths, summary, findings):
+        try:
+            log_path = LOGS_DIR / "last_scan.log"
+            lines = [
+                f"scan_id={scan_id}",
+                f"paths={paths}",
+                f"tools_dir={TOOLS_DIR}",
+                f"summary={summary}",
+                f"findings={len(findings)}",
+            ]
+            for finding in findings[:50]:
+                lines.append(
+                    f"- {finding.get('risk_level')} {finding.get('source')} {finding.get('path')} ({finding.get('rule_or_signature')})"
+                )
+            log_path.write_text("\n".join(lines), encoding="utf-8")
+        except Exception:
+            pass
