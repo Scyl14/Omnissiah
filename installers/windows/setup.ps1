@@ -1,25 +1,52 @@
 # Omnissiah - Windows Installer
 # Run as Administrator
+# Uses embeddable Python if system Python is missing.
 
 $ErrorActionPreference = "Stop"
 $InstallDir = "$env:ProgramFiles\Omnissiah"
 $ToolsDir = "$InstallDir\tools"
-$AppExe = "$InstallDir\Omnissiah.exe"
+$PythonDir = "$InstallDir\python"
+$SourceDir = "$InstallDir\src"
+$AppEntry = "$SourceDir\app\tray.py"
 
 Write-Host "Omnissiah - Windows setup starting..." -ForegroundColor Cyan
 
-New-Item -ItemType Directory -Force -Path $InstallDir, $ToolsDir | Out-Null
+New-Item -ItemType Directory -Force -Path $InstallDir, $ToolsDir, $PythonDir, $SourceDir | Out-Null
 
-# 1. Download application binary (placeholder - replace with real release URL)
-if (-not (Test-Path $AppExe)) {
-    Write-Host "Downloading application..."
-    # TODO: replace with actual GitHub release asset URL
-    # $appUrl = "https://github.com/Scyl14/Omnissiah/releases/latest/download/Omnissiah.exe"
-    # Invoke-WebRequest -Uri $appUrl -OutFile $AppExe
-    Write-Host "[Placeholder] Copy your built Omnissiah.exe to $InstallDir" -ForegroundColor Yellow
+# 1. Embeddable Python
+$pythonExe = "$PythonDir\python.exe"
+if (-not (Test-Path $pythonExe)) {
+    Write-Host "Downloading embeddable Python..."
+    $pyZip = "$env:TEMP\python-embed.zip"
+    Invoke-WebRequest -Uri "https://www.python.org/ftp/python/3.12.4/python-3.12.4-embed-amd64.zip" -OutFile $pyZip
+    Expand-Archive -Path $pyZip -DestinationPath $PythonDir -Force
+    Remove-Item $pyZip
+
+    # Enable pip
+    $pth = Get-ChildItem "$PythonDir\python*._pth" | Select-Object -First 1
+    if ($pth) {
+        (Get-Content $pth.FullName) -replace '#import site', 'import site' | Set-Content $pth.FullName
+    }
+    Invoke-WebRequest -Uri "https://bootstrap.pypa.io/get-pip.py" -OutFile "$PythonDir\get-pip.py"
+    & $pythonExe "$PythonDir\get-pip.py"
 }
 
-# 2. Ollama
+# 2. Clone / update source
+Write-Host "Getting application source..."
+if (-not (Test-Path "$SourceDir\.git")) {
+    git clone --depth 1 https://github.com/Scyl14/Omnissiah.git $SourceDir
+} else {
+    Push-Location $SourceDir
+    git pull
+    Pop-Location
+}
+
+# 3. Install Python dependencies
+Write-Host "Installing Python packages..."
+& $pythonExe -m pip install --upgrade pip
+& $pythonExe -m pip install pystray pillow plyer
+
+# 4. Ollama
 Write-Host "Setting up Ollama..."
 $ollamaExe = "$env:LOCALAPPDATA\Programs\Ollama\ollama.exe"
 if (-not (Test-Path $ollamaExe)) {
@@ -29,39 +56,21 @@ if (-not (Test-Path $ollamaExe)) {
     Start-Process -FilePath $ollamaInstaller -ArgumentList "/S" -Wait
     Start-Sleep -Seconds 5
 }
-# Ensure service is running and pull model
 if (Test-Path $ollamaExe) {
     Start-Process -FilePath $ollamaExe -ArgumentList "serve" -WindowStyle Hidden -ErrorAction SilentlyContinue
     Start-Sleep -Seconds 3
     & $ollamaExe pull qwen2.5:1.5b
 }
 
-# 3. Tools (placeholders with real structure)
-# ClamAV portable (example - update URL as needed)
-$clamDir = "$ToolsDir\clamav"
-New-Item -ItemType Directory -Force -Path $clamDir | Out-Null
-if (-not (Test-Path "$clamDir\clamscan.exe")) {
-    Write-Host "ClamAV: please place portable clamscan.exe in $clamDir" -ForegroundColor Yellow
+# 5. Tools folders (placeholders)
+foreach ($tool in @("clamav", "yara", "osquery")) {
+    New-Item -ItemType Directory -Force -Path "$ToolsDir\$tool" | Out-Null
 }
 
-# YARA
-$yaraDir = "$ToolsDir\yara"
-New-Item -ItemType Directory -Force -Path $yaraDir | Out-Null
-if (-not (Test-Path "$yaraDir\yara.exe")) {
-    Write-Host "YARA: please place yara.exe in $yaraDir" -ForegroundColor Yellow
-}
-
-# OSQuery
-$osqDir = "$ToolsDir\osquery"
-New-Item -ItemType Directory -Force -Path $osqDir | Out-Null
-if (-not (Test-Path "$osqDir\osqueryi.exe")) {
-    Write-Host "OSQuery: please place osqueryi.exe in $osqDir" -ForegroundColor Yellow
-}
-
-# 4. Persistence - Scheduled Task at logon
+# 6. Persistence - Scheduled Task
 Write-Host "Configuring startup..."
 $taskName = "Omnissiah"
-$action = New-ScheduledTaskAction -Execute $AppExe
+$action = New-ScheduledTaskAction -Execute $pythonExe -Argument "`"$AppEntry`"" -WorkingDirectory $SourceDir
 $trigger = New-ScheduledTaskTrigger -AtLogOn
 $principal = New-ScheduledTaskPrincipal -UserId $env:USERNAME -LogonType Interactive -RunLevel Limited
 $settings = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -StartWhenAvailable
@@ -69,5 +78,11 @@ $settings = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoi
 Unregister-ScheduledTask -TaskName $taskName -Confirm:$false -ErrorAction SilentlyContinue
 Register-ScheduledTask -TaskName $taskName -Action $action -Trigger $trigger -Principal $principal -Settings $settings -Force | Out-Null
 
+# 7. Create user data dir
+$userDir = "$env:USERPROFILE\.omnissiah"
+New-Item -ItemType Directory -Force -Path $userDir | Out-Null
+
 Write-Host "Setup completed." -ForegroundColor Green
-Write-Host "You can now run $AppExe or it will start at next logon."
+Write-Host "Omnissiah will start at next logon."
+Write-Host "You can also start it now with:"
+Write-Host "  Start-ScheduledTask -TaskName Omnissiah"
