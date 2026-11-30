@@ -1,5 +1,6 @@
 """Central configuration for Omnissiah."""
 
+import os
 from pathlib import Path
 
 # Paths
@@ -8,11 +9,25 @@ TOOLS_DIR = APP_DIR / "tools"
 DATA_DIR = APP_DIR / "data"
 LOGS_DIR = APP_DIR / "logs"
 
-# Default scan paths
-DEFAULT_SCAN_PATHS = [
-    str(Path.home() / "Downloads"),
-    str(Path.home() / "Desktop"),
-    str(Path.home() / "Documents"),
+# Full system scan paths (Windows / Linux)
+if os.name == "nt":
+    DEFAULT_SCAN_PATHS = [
+        "C:\\",
+    ]
+else:
+    DEFAULT_SCAN_PATHS = [
+        "/",
+    ]
+
+# Paths to exclude from full scans (high noise / system)
+EXCLUDE_PATHS = [
+    "C:\\Windows\\WinSxS",
+    "C:\\Windows\\SoftwareDistribution",
+    "C:\\$Recycle.Bin",
+    "/proc",
+    "/sys",
+    "/dev",
+    "/run",
 ]
 
 # Model settings
