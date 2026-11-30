@@ -58,6 +58,28 @@ class DatabaseManager:
             )
             return [dict(row) for row in cur.fetchall()]
 
+    # --- Findings ---
+    def save_findings(self, scan_id: int, findings: List[Dict[str, Any]]):
+        if not findings:
+            return
+        with self._conn() as conn:
+            for f in findings:
+                conn.execute(
+                    """INSERT INTO findings
+                       (scan_id, source, path, hash_sha256, rule_or_signature, risk_level, details)
+                       VALUES (?, ?, ?, ?, ?, ?, ?)""",
+                    (
+                        scan_id,
+                        f.get("source", "unknown"),
+                        f.get("path"),
+                        f.get("hash_sha256"),
+                        f.get("rule_or_signature"),
+                        f.get("risk_level", "medium"),
+                        json.dumps(f.get("details", {})),
+                    ),
+                )
+            conn.commit()
+
     # --- Whitelist ---
     def is_whitelisted(self, path: str = None, sha256: str = None, rule: str = None) -> bool:
         with self._conn() as conn:
