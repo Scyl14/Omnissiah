@@ -67,23 +67,23 @@ Feature opzionale e manuale, attivabile dall’utente nelle impostazioni.
 
 - **Detection layer**: ClamAV, YARA, OSQuery (+ Zimmerman suite on-demand per Full Aggressive Scan)
 - **AI layer**: Small local model via Ollama (tool-calling capable)
-- **App layer**: Cross-platform desktop app (Python + system tray)
+- **App layer**: Cross-platform desktop app (Python + system tray + Tkinter windows)
 - **Installers**: Self-contained setup that downloads a portable Python runtime + all other dependencies and configures persistence
 
 ## Status
 
-Core + basic UI in place:
+Core + UI functional:
 - SQLite schema + Database manager (whitelist, last 10 scans, Action Pending)
 - Scanner wrappers skeletons: ClamAV, YARA, OSQuery, Zimmerman
 - AI agent orchestrator with real Ollama integration
-- **System tray app** (`app/tray.py`):
-  - Icon in tray
-  - Manual scan and Full Aggressive Scan from menu
-  - Notifications for pending actions and scan completion
-  - Background checker for Action Pending
+- **System tray app** with:
+  - Manual scan and Full Aggressive Scan
+  - Notifications
+  - **Action Pending window** (approve/reject)
+  - **Scan History window** (last 10 scans)
 - Prompt template, configuration, installer skeletons, requirements
 
-Next: proper UI windows for Action Pending (approve/reject) and scan history, plus real scanner implementations.
+Next: implement real scanner logic (ClamAV/YARA/OSQuery wrappers) and the auto-cleanup execution of approved actions.
 
 ## License
 
