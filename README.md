@@ -75,13 +75,15 @@ Feature opzionale e manuale, attivabile dall’utente nelle impostazioni.
 Core foundation in place:
 - SQLite schema + Database manager (whitelist, last 10 scans, Action Pending)
 - Scanner wrappers skeletons: ClamAV, YARA, OSQuery, Zimmerman
-- AI agent orchestrator skeleton (`ScannerAgent`) with whitelist filtering
+- AI agent orchestrator (`ScannerAgent`) with:
+  - Whitelist filtering
+  - **Real Ollama integration** (calls local Ollama, expects JSON, creates Action Pending)
 - Prompt template for LLM triage and action proposals
 - Configuration module
 - Installer skeletons (Windows + Linux)
 - Requirements.txt
 
-Next: implement real scanner logic, Ollama integration, and the system tray app.
+Next: implement real scanner logic and the system tray app (notifications + Action Pending UI + history).
 
 ## License
 
