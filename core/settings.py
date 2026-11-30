@@ -1,9 +1,9 @@
-"""Simple JSON settings for the application."""
+"""Simple JSON settings for Phalanx."""
 
 import json
 from pathlib import Path
 
-SETTINGS_PATH = Path.home() / ".agentic-host-scanner" / "settings.json"
+SETTINGS_PATH = Path.home() / ".phalanx" / "settings.json"
 
 DEFAULTS = {
     "auto_approve": False,
