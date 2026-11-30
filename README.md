@@ -72,7 +72,15 @@ Feature opzionale e manuale, attivabile dall’utente nelle impostazioni.
 
 ## Status
 
-Early stage — repository initialized. Core design, Full Aggressive Scan, and installer strategy (including portable Python) defined. Implementation starting next.
+Core foundation started:
+- SQLite schema for whitelist, scan history (last 10), and Action Pending
+- Database manager skeleton
+- Scanner base interface + ClamAV skeleton
+- Configuration module
+- Installer skeletons (Windows + Linux)
+- Requirements.txt
+
+Next: implement actual scanner wrappers, AI agent orchestration, and the tray app.
 
 ## License
 
