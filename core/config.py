@@ -1,9 +1,9 @@
-"""Central configuration for Phalanx."""
+"""Central configuration for Omnissiah."""
 
 from pathlib import Path
 
 # Paths
-APP_DIR = Path.home() / ".phalanx"
+APP_DIR = Path.home() / ".omnissiah"
 TOOLS_DIR = APP_DIR / "tools"
 DATA_DIR = APP_DIR / "data"
 LOGS_DIR = APP_DIR / "logs"
