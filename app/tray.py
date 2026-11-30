@@ -29,7 +29,7 @@ class TrayApp:
         img = Image.new("RGB", (64, 64), color=(30, 30, 30))
         draw = ImageDraw.Draw(img)
         draw.ellipse((8, 8, 56, 56), fill=(220, 50, 50))
-        draw.text((22, 20), "P", fill="white")
+        draw.text((22, 20), "O", fill="white")
         return img
 
     def notify(self, title: str, message: str):
@@ -37,7 +37,7 @@ class TrayApp:
             notification.notify(
                 title=title,
                 message=message,
-                app_name="Phalanx",
+                app_name="Omnissiah",
                 timeout=8,
             )
         except Exception:
@@ -135,9 +135,9 @@ class TrayApp:
         )
 
         self.icon = pystray.Icon(
-            "phalanx",
+            "omnissiah",
             self.create_icon(),
-            "Phalanx",
+            "Omnissiah",
             menu,
         )
 
