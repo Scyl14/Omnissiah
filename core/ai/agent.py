@@ -12,6 +12,8 @@ from core.scanner.osquery_scanner import OSQueryScanner
 from core.scanner.zimmerman import ZimmermanScanner
 from core.config import TOOLS_DIR, DEFAULT_OLLAMA_MODEL
 from core.ai.prompts import TRIAGE_PROMPT
+from core.settings import Settings
+from core.actions.executor import ActionExecutor
 
 
 OLLAMA_URL = "http://127.0.0.1:11434/api/generate"
@@ -21,6 +23,8 @@ class ScannerAgent:
     def __init__(self, db: DatabaseManager, model: str = DEFAULT_OLLAMA_MODEL):
         self.db = db
         self.model = model
+        self.settings = Settings()
+        self.executor = ActionExecutor()
         self.scanners = {
             "clamav": ClamAVScanner(TOOLS_DIR),
             "yara": YaraScanner(TOOLS_DIR),
@@ -50,8 +54,12 @@ class ScannerAgent:
         status, summary, actions = self._analyze_with_llm(filtered)
 
         self._save_findings(scan_id, filtered)
+
         if status == "malicious":
-            self._save_actions(scan_id, actions)
+            if self.settings.auto_approve:
+                self._auto_execute_actions(actions)
+            else:
+                self._save_actions(scan_id, actions)
 
         self.db.finish_scan(scan_id, files_scanned=0, detections=len(filtered), ai_summary=summary)
 
@@ -69,7 +77,6 @@ class ScannerAgent:
         return result
 
     def _analyze_with_llm(self, findings: List[Dict[str, Any]]) -> tuple[str, str, List[Dict[str, Any]]]:
-        """Call local Ollama and return (status, summary, actions)."""
         if not findings:
             return "no_threats", "No threats Found", []
 
@@ -95,7 +102,6 @@ class ScannerAgent:
             summary = parsed.get("summary", "No threats Found")
             actions = parsed.get("actions", []) if status == "malicious" else []
 
-            # Enforce clean output for no_threats
             if status == "no_threats":
                 summary = "No threats Found"
 
@@ -105,11 +111,9 @@ class ScannerAgent:
             return "error", f"Errore durante l'analisi AI: {e}", []
 
     def _save_findings(self, scan_id: int, findings: List[Dict[str, Any]]):
-        # TODO: insert into findings table
         pass
 
     def _save_actions(self, scan_id: int, actions: List[Dict[str, Any]]):
-        """Create Action Pending only for malicious status."""
         for act in actions:
             action_type = act.get("action_type")
             if not action_type or action_type == "ignore":
@@ -119,4 +123,16 @@ class ScannerAgent:
                 action_type=action_type,
                 command=act.get("command", ""),
                 description=act.get("description", ""),
+            )
+
+    def _auto_execute_actions(self, actions: List[Dict[str, Any]]):
+        """Immediately execute actions when auto-approve is enabled."""
+        for act in actions:
+            action_type = act.get("action_type")
+            if not action_type or action_type == "ignore":
+                continue
+            self.executor.execute(
+                action_type=action_type,
+                command=act.get("command", ""),
+                target=act.get("command", ""),
             )
