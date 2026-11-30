@@ -15,8 +15,14 @@ from core.config import DEFAULT_SCAN_PATHS
 from core.settings import Settings
 from core.tools.zimmerman_downloader import ZimmermanDownloader
 from core.watcher.download_watcher import DownloadWatcher
-from app.ui import ActionPendingWindow, HistoryWindow, WhitelistWindow, WatchedFoldersWindow
 from app.desktop_pet import DesktopPet
+
+# UI modules require tkinter; import lazily
+try:
+    from app.ui import ActionPendingWindow, HistoryWindow, WhitelistWindow, WatchedFoldersWindow
+    UI_AVAILABLE = True
+except Exception:
+    UI_AVAILABLE = False
 
 
 class TrayApp:
@@ -144,7 +150,15 @@ class TrayApp:
         elif self.pet:
             self.pet.stop()
 
+    def _require_ui(self):
+        if not UI_AVAILABLE:
+            self.notify("UI unavailable", "tkinter is required for windows. Install full Python.")
+            return False
+        return True
+
     def show_pending(self, icon, item):
+        if not self._require_ui():
+            return
         if self.pending_window is None or not self.pending_window.window.winfo_exists():
             self.pending_window = ActionPendingWindow(self.db)
         else:
@@ -152,6 +166,8 @@ class TrayApp:
             self.pending_window.refresh()
 
     def show_history(self, icon, item):
+        if not self._require_ui():
+            return
         if self.history_window is None or not self.history_window.window.winfo_exists():
             self.history_window = HistoryWindow(self.db)
         else:
@@ -159,6 +175,8 @@ class TrayApp:
             self.history_window.refresh()
 
     def show_whitelist(self, icon, item):
+        if not self._require_ui():
+            return
         if self.whitelist_window is None or not self.whitelist_window.window.winfo_exists():
             self.whitelist_window = WhitelistWindow(self.db)
         else:
@@ -166,6 +184,8 @@ class TrayApp:
             self.whitelist_window.refresh()
 
     def show_watched_folders(self, icon, item):
+        if not self._require_ui():
+            return
         if self.watched_window is None or not self.watched_window.window.winfo_exists():
             self.watched_window = WatchedFoldersWindow(self.settings)
         else:
