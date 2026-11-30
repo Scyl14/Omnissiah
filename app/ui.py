@@ -1,11 +1,13 @@
-"""Tkinter windows for Action Pending, Scan History and Whitelist."""
+"""Tkinter windows for Action Pending, Scan History, Whitelist and Watched Folders."""
 
 import tkinter as tk
-from tkinter import ttk, messagebox, simpledialog
+from tkinter import ttk, messagebox, simpledialog, filedialog
 from typing import Callable, List, Dict, Any
+from pathlib import Path
 
 from core.db.manager import DatabaseManager
 from core.actions.executor import ActionExecutor
+from core.settings import Settings
 
 
 class ActionPendingWindow:
@@ -277,4 +279,54 @@ class WhitelistWindow:
         with self.db._conn() as conn:
             conn.execute("DELETE FROM whitelist WHERE id=?", (item_id,))
             conn.commit()
+        self.refresh()
+
+
+class WatchedFoldersWindow:
+    """Manage extra folders monitored for downloads."""
+
+    def __init__(self, settings: Settings):
+        self.settings = settings
+        self.window = tk.Toplevel()
+        self.window.title("Watched Folders")
+        self.window.geometry("600x350")
+        self.window.attributes("-topmost", True)
+
+        tk.Label(
+            self.window,
+            text="Downloads is always watched. Add extra folders below.",
+            font=("Segoe UI", 9),
+        ).pack(pady=8)
+
+        self.listbox = tk.Listbox(self.window, height=10)
+        self.listbox.pack(fill=tk.BOTH, expand=True, padx=10, pady=5)
+
+        btn_frame = tk.Frame(self.window)
+        btn_frame.pack(pady=8)
+
+        tk.Button(btn_frame, text="Add Folder", command=self.add_folder).pack(side=tk.LEFT, padx=5)
+        tk.Button(btn_frame, text="Remove Selected", command=self.remove_folder).pack(side=tk.LEFT, padx=5)
+        tk.Button(btn_frame, text="Close", command=self.window.destroy).pack(side=tk.LEFT, padx=5)
+
+        self.refresh()
+
+    def refresh(self):
+        self.listbox.delete(0, tk.END)
+        for folder in self.settings.watched_folders:
+            self.listbox.insert(tk.END, folder)
+
+    def add_folder(self):
+        path = filedialog.askdirectory(title="Select folder to watch")
+        if path:
+            self.settings.add_watched_folder(path)
+            self.refresh()
+            messagebox.showinfo("Added", f"Folder added. Restart the app to apply changes.\n{path}")
+
+    def remove_folder(self):
+        sel = self.listbox.curselection()
+        if not sel:
+            messagebox.showwarning("Selection", "Select a folder.")
+            return
+        path = self.listbox.get(sel[0])
+        self.settings.remove_watched_folder(path)
         self.refresh()
