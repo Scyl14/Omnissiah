@@ -23,14 +23,14 @@ The goal is a simple installer that the user runs with administrative privileges
 
 The installer is a single script (PowerShell on Windows, Bash on Linux) that the user runs with administrative privileges. It handles everything automatically:
 
-1. Checks / installs a **portable Python runtime** (embeddable on Windows, python-build-standalone or equivalent on Linux). No reliance on system Python.
-2. Creates an isolated environment and installs Python dependencies.
-3. Downloads Ollama and a small local model.
-4. Downloads and configures ClamAV, YARA, and OSQuery.
-5. Sets up persistence (Scheduled Task on Windows, systemd user/service on Linux).
-6. Launches the tray application.
+1. Sets up the application directory
+2. Downloads / places the application binary
+3. Downloads Ollama and pulls a small local model (`qwen2.5:1.5b`)
+4. Configures detection tools (system packages on Linux, portable folders on Windows)
+5. Sets up persistence (Scheduled Task on Windows, systemd service on Linux)
+6. Starts the application
 
-Zimmerman tools are **not** included in the installer. They are downloaded on-demand only when the user activates the Full Aggressive Scan feature.
+Zimmerman tools are **not** included in the installer. They are downloaded on-demand only when the user activates the Full Aggressive Scan feature from the tray menu.
 
 ## Planned Features
 
@@ -86,22 +86,22 @@ Simple PyInstaller scripts are available in the `packaging/` folder:
 - **Detection layer**: ClamAV, YARA, OSQuery (+ Zimmerman suite on-demand per Full Aggressive Scan)
 - **AI layer**: Small local model via Ollama
 - **App layer**: Cross-platform desktop app (Python + system tray + Tkinter windows)
-- **Installers**: Self-contained setup that downloads a portable Python runtime + all other dependencies and configures persistence
+- **Installers**: Self-contained setup that downloads Ollama, configures tools, and sets up persistence
 
 ## Status
 
-Core + full UI + real scanners + action execution + settings + Zimmerman downloader + packaging scripts:
+Core + full UI + real scanners + action execution + settings + Zimmerman downloader + packaging + complete installers:
 - SQLite schema + Database manager (whitelist, last 10 scans, Action Pending)
 - Real scanner wrappers: ClamAV, YARA, OSQuery (+ Zimmerman skeleton)
 - AI agent orchestrator with real Ollama integration, 3 clear response states, and auto-approve support
 - System tray app with notifications, Action Pending, color-coded History, Whitelist window, and on-demand Zimmerman download
 - Action Executor (delete / quarantine / kill_process)
 - Settings manager (`auto_approve`)
-- Installers with Ollama download + model pull
-- **Packaging scripts** (PyInstaller for Windows and Linux)
+- **Complete installers** (Windows Scheduled Task + Linux systemd service + Ollama setup)
+- Packaging scripts (PyInstaller for Windows and Linux)
 - Prompt template, configuration, requirements
 
-Next: finalize remaining tool download URLs and create a full self-contained installer.
+Next: finalize tool download URLs and publish first release.
 
 ## License
 
