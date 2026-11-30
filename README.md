@@ -20,6 +20,7 @@ A simple installer that the user runs with administrative privileges. It then au
 ## Features
 
 - Periodic and on-demand scans
+- **Automatic scan on download** (watches Downloads folder + optional extra folders)
 - Local AI triage with 3 clear states:
   1. **No threats Found**
   2. **Suspicious Behaviour** (attention only, no eradication)
@@ -29,6 +30,17 @@ A simple installer that the user runs with administrative privileges. It then au
 - Whitelist management
 - Scan history (last 10 results, color-coded)
 - Full Aggressive Scan (Windows, on-demand Zimmerman tools)
+
+## Download Watcher
+
+The tray application continuously monitors the user's Downloads folder.
+
+When a new file appears:
+1. Temporary download files are ignored.
+2. After 20 seconds the file is checked for stability.
+3. If stable, a targeted scan is triggered on that file only.
+
+Additional folders can be added in `~/.omnissiah/settings.json` under `watched_folders`.
 
 ## Full Aggressive Scan (Windows)
 
@@ -71,6 +83,7 @@ These scripts remove:
 Stored in `~/.omnissiah/settings.json`.
 
 - `auto_approve` (bool): if true, malicious actions are executed immediately.
+- `watched_folders` (list of paths): extra folders to monitor for downloads (Downloads is always watched).
 
 ## Packaging
 
@@ -87,6 +100,7 @@ Functional prototype with:
 - Local LLM integration (Ollama) with 3 response states
 - Tray app + Action Pending + Whitelist + History
 - Action executor (delete / quarantine / kill)
+- **Download watcher** (automatic scan on new files)
 - On-demand Zimmerman downloader
 - Installers, complete uninstallers, and packaging scripts
 
