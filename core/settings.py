@@ -9,7 +9,9 @@ DEFAULTS = {
     "auto_approve": False,
     "default_model": "qwen2.5:1.5b",
     "scan_interval_hours": 24,
-    "watched_folders": [],  # extra folders to watch (Downloads is always included)
+    "watched_folders": [],
+    "enable_desktop_pet": True,
+    "pet_movement": True,
 }
 
 
@@ -44,6 +46,14 @@ class Settings:
     @property
     def watched_folders(self) -> list:
         return list(self.data.get("watched_folders", []))
+
+    @property
+    def enable_desktop_pet(self) -> bool:
+        return bool(self.data.get("enable_desktop_pet", True))
+
+    @property
+    def pet_movement(self) -> bool:
+        return bool(self.data.get("pet_movement", True))
 
     def add_watched_folder(self, path: str):
         folders = self.watched_folders
