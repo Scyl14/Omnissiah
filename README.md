@@ -30,7 +30,7 @@ The installer is a single script (PowerShell on Windows, Bash on Linux) that the
 5. Sets up persistence (Scheduled Task on Windows, systemd user/service on Linux).
 6. Launches the tray application.
 
-Zimmerman tools are **not** included in the installer. They are downloaded on-demand only when the user activates the Full Aggressive Scan feature in settings.
+Zimmerman tools are **not** included in the installer. They are downloaded on-demand only when the user activates the Full Aggressive Scan feature.
 
 ## Planned Features
 
@@ -45,23 +45,20 @@ Zimmerman tools are **not** included in the installer. They are downloaded on-de
 
 ## Full Aggressive Scan (Windows)
 
-Feature opzionale e manuale, attivabile dall’utente nelle impostazioni.
+Feature opzionale e manuale, attivabile dall’utente.
 
-- Nelle **Impostazioni** → sezione "Scan avanzati": pulsante **"Attiva Full Aggressive Scan"**.
-- Al primo utilizzo i tool di Eric Zimmerman vengono scaricati on-demand (non sono inclusi nell’installer).
-- Una volta scaricati, si sblocca la voce **"Run Full Aggressive Scan"**.
+- Nel menu del tray: **"Attiva Full Aggressive Scan"** → scarica on-demand i tool di Eric Zimmerman.
+- Una volta scaricati, si sblocca la voce **"Full Aggressive Scan"**.
 - Lo scan normale resta sempre leggero (solo ClamAV + YARA + OSQuery).
-- Il Full Aggressive Scan aggiunge i parser forensi di Zimmerman per un’analisi più approfondita.
+- Il Full Aggressive Scan aggiunge i parser forensi di Zimmerman.
 
 ### Tool Zimmerman inclusi
 
-- Prefetch Parser
+- PECmd (Prefetch)
 - AmcacheParser
 - AppCompatCacheParser (Shimcache)
-- ShellBags
-- JumpLists / LNK parsing
-
-(Output normalizzato in JSON/CSV prima di essere passato al modello locale.)
+- SBECmd (ShellBags)
+- JLECmd (JumpLists)
 
 ## LLM Response States
 
@@ -80,23 +77,23 @@ Settings are stored in `~/.agentic-host-scanner/settings.json`.
 ## Architecture Overview
 
 - **Detection layer**: ClamAV, YARA, OSQuery (+ Zimmerman suite on-demand per Full Aggressive Scan)
-- **AI layer**: Small local model via Ollama (tool-calling capable)
+- **AI layer**: Small local model via Ollama
 - **App layer**: Cross-platform desktop app (Python + system tray + Tkinter windows)
 - **Installers**: Self-contained setup that downloads a portable Python runtime + all other dependencies and configures persistence
 
 ## Status
 
-Core + full UI + real scanners + action execution + settings:
+Core + full UI + real scanners + action execution + settings + Zimmerman downloader:
 - SQLite schema + Database manager (whitelist, last 10 scans, Action Pending)
 - Real scanner wrappers: ClamAV, YARA, OSQuery (+ Zimmerman skeleton)
-- AI agent orchestrator with real Ollama integration, 3 clear response states, and **auto-approve support**
-- System tray app with notifications, Action Pending, color-coded History, and Whitelist window
+- AI agent orchestrator with real Ollama integration, 3 clear response states, and auto-approve support
+- System tray app with notifications, Action Pending, color-coded History, Whitelist window, and **on-demand Zimmerman download**
 - Action Executor (delete / quarantine / kill_process)
 - Settings manager (`auto_approve`)
-- Installers with Ollama download + model pull (and system package install on Linux)
+- Installers with Ollama download + model pull
 - Prompt template, configuration, requirements
 
-Next: complete tool download URLs in installers and optional Zimmerman on-demand downloader.
+Next: finalize remaining tool download URLs and packaging.
 
 ## License
 
