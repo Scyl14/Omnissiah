@@ -11,7 +11,7 @@ from plyer import notification
 from core.db.manager import DatabaseManager
 from core.ai.agent import ScannerAgent
 from core.config import DEFAULT_SCAN_PATHS
-from app.ui import ActionPendingWindow, HistoryWindow
+from app.ui import ActionPendingWindow, HistoryWindow, WhitelistWindow
 
 
 class TrayApp:
@@ -22,9 +22,9 @@ class TrayApp:
         self.running = True
         self.pending_window = None
         self.history_window = None
+        self.whitelist_window = None
 
     def create_icon(self):
-        # Simple generated icon
         img = Image.new("RGB", (64, 64), color=(30, 30, 30))
         draw = ImageDraw.Draw(img)
         draw.ellipse((8, 8, 56, 56), fill=(220, 50, 50))
@@ -40,10 +40,9 @@ class TrayApp:
                 timeout=8,
             )
         except Exception:
-            pass  # Fallback silently if notifications are not available
+            pass
 
     def check_pending_actions(self):
-        """Periodically check for new Action Pending and notify."""
         while self.running:
             pending = self.db.get_pending_actions()
             if pending:
@@ -51,7 +50,7 @@ class TrayApp:
                     "Action Pending",
                     f"Ci sono {len(pending)} azioni in attesa di approvazione."
                 )
-            time.sleep(60)  # Check every minute
+            time.sleep(60)
 
     def run_manual_scan(self, icon, item):
         self.notify("Scan", "Avvio scan manuale...")
@@ -93,6 +92,13 @@ class TrayApp:
             self.history_window.window.lift()
             self.history_window.refresh()
 
+    def show_whitelist(self, icon, item):
+        if self.whitelist_window is None or not self.whitelist_window.window.winfo_exists():
+            self.whitelist_window = WhitelistWindow(self.db)
+        else:
+            self.whitelist_window.window.lift()
+            self.whitelist_window.refresh()
+
     def quit_app(self, icon, item):
         self.running = False
         icon.stop()
@@ -103,6 +109,7 @@ class TrayApp:
             pystray.MenuItem("Full Aggressive Scan", self.run_full_aggressive),
             pystray.MenuItem("Action Pending", self.show_pending),
             pystray.MenuItem("Storico", self.show_history),
+            pystray.MenuItem("Whitelist", self.show_whitelist),
             pystray.MenuItem("Esci", self.quit_app),
         )
 
@@ -113,7 +120,6 @@ class TrayApp:
             menu,
         )
 
-        # Start background checker for pending actions
         threading.Thread(target=self.check_pending_actions, daemon=True).start()
 
         self.icon.run()
