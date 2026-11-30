@@ -1,8 +1,8 @@
 """Eric Zimmerman tools wrapper (Windows, Full Aggressive Scan only)."""
 
+import os
 import subprocess
 import csv
-import json
 from pathlib import Path
 from typing import List, Dict, Any
 from tempfile import TemporaryDirectory
@@ -74,7 +74,6 @@ class ZimmermanScanner(BaseScanner):
         # Parse CSV if present
         csv_file = out_dir / f"{config['source']}.csv"
         if not csv_file.exists():
-            # Some tools use different names
             csvs = list(out_dir.glob("*.csv"))
             if not csvs:
                 return []
