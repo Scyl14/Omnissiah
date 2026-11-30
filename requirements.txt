@@ -1,4 +1,4 @@
-# Core dependencies for Agentic Host Scanner
+# Core dependencies for Omnissiah
 # Python 3.10+
 
 # Database
@@ -17,10 +17,13 @@ Pillow>=10.0.0
 # Notifications
 plyer>=2.1.0
 
+# File system watching (download trigger)
+watchdog>=4.0.0
+
 # Optional: better process management
 psutil>=5.9.0
 
-# For future LLM integration (Ollama uses HTTP, but we keep this for structured output)
+# For future LLM integration
 pydantic>=2.0.0
 
 # Logging
