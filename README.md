@@ -40,7 +40,7 @@ When a new file appears:
 2. After 20 seconds the file is checked for stability.
 3. If stable, a targeted scan is triggered on that file only.
 
-Additional folders can be added in `~/.omnissiah/settings.json` under `watched_folders`.
+You can add extra folders from the tray menu → **Watched Folders**.
 
 ## Full Aggressive Scan (Windows)
 
@@ -98,11 +98,12 @@ Functional prototype with:
 
 - Real scanner wrappers (ClamAV, YARA, OSQuery)
 - Local LLM integration (Ollama) with 3 response states
-- Tray app + Action Pending + Whitelist + History
+- Tray app + Action Pending + Whitelist + History + Watched Folders
 - Action executor (delete / quarantine / kill)
 - **Download watcher** (automatic scan on new files)
 - On-demand Zimmerman downloader
 - Installers, complete uninstallers, and packaging scripts
+- Findings are saved in the database
 
 ## License
 
