@@ -29,7 +29,7 @@ class TrayApp:
         img = Image.new("RGB", (64, 64), color=(30, 30, 30))
         draw = ImageDraw.Draw(img)
         draw.ellipse((8, 8, 56, 56), fill=(220, 50, 50))
-        draw.text((22, 20), "A", fill="white")
+        draw.text((22, 20), "P", fill="white")
         return img
 
     def notify(self, title: str, message: str):
@@ -37,7 +37,7 @@ class TrayApp:
             notification.notify(
                 title=title,
                 message=message,
-                app_name="Agentic Host Scanner",
+                app_name="Phalanx",
                 timeout=8,
             )
         except Exception:
@@ -49,12 +49,12 @@ class TrayApp:
             if pending:
                 self.notify(
                     "Action Pending",
-                    f"Ci sono {len(pending)} azioni in attesa di approvazione."
+                    f"There are {len(pending)} actions waiting for approval."
                 )
             time.sleep(60)
 
     def run_manual_scan(self, icon, item):
-        self.notify("Scan", "Avvio scan manuale...")
+        self.notify("Scan", "Starting manual scan...")
         threading.Thread(
             target=self._do_scan,
             args=(DEFAULT_SCAN_PATHS, False),
@@ -63,9 +63,9 @@ class TrayApp:
 
     def run_full_aggressive(self, icon, item):
         if not self.agent.scanners["zimmerman"].is_available():
-            self.notify("Full Aggressive Scan", "Prima attiva la feature scaricando i tool.")
+            self.notify("Full Aggressive Scan", "Activate the feature first by downloading the tools.")
             return
-        self.notify("Full Aggressive Scan", "Avvio scan approfondito...")
+        self.notify("Full Aggressive Scan", "Starting aggressive scan...")
         threading.Thread(
             target=self._do_scan,
             args=(DEFAULT_SCAN_PATHS, True),
@@ -75,28 +75,28 @@ class TrayApp:
     def activate_full_scan(self, icon, item):
         downloader = ZimmermanDownloader()
         if downloader.is_downloaded():
-            self.notify("Full Aggressive Scan", "Tool Zimmerman già scaricati.")
+            self.notify("Full Aggressive Scan", "Zimmerman tools already downloaded.")
             return
 
-        self.notify("Download", "Scaricamento tool Zimmerman in corso...")
+        self.notify("Download", "Downloading Zimmerman tools...")
 
         def do_download():
             success, msg = downloader.download_all(
                 progress_callback=lambda m: self.notify("Download", m)
             )
             if success:
-                self.notify("Completato", "Tool Zimmerman scaricati. Ora puoi eseguire il Full Aggressive Scan.")
+                self.notify("Completed", "Zimmerman tools downloaded. Full Aggressive Scan is now available.")
             else:
-                self.notify("Errore", msg)
+                self.notify("Error", msg)
 
         threading.Thread(target=do_download, daemon=True).start()
 
     def _do_scan(self, paths, full_aggressive):
         try:
             scan_id = self.agent.run_scan(paths, full_aggressive=full_aggressive)
-            self.notify("Scan completato", f"Scan #{scan_id} terminato. Controlla lo storico.")
+            self.notify("Scan completed", f"Scan #{scan_id} finished. Check history.")
         except Exception as e:
-            self.notify("Errore scan", str(e))
+            self.notify("Scan error", str(e))
 
     def show_pending(self, icon, item):
         if self.pending_window is None or not self.pending_window.window.winfo_exists():
@@ -125,19 +125,19 @@ class TrayApp:
 
     def run(self):
         menu = pystray.Menu(
-            pystray.MenuItem("Scan manuale", self.run_manual_scan),
-            pystray.MenuItem("Attiva Full Aggressive Scan", self.activate_full_scan),
+            pystray.MenuItem("Manual Scan", self.run_manual_scan),
+            pystray.MenuItem("Activate Full Aggressive Scan", self.activate_full_scan),
             pystray.MenuItem("Full Aggressive Scan", self.run_full_aggressive),
             pystray.MenuItem("Action Pending", self.show_pending),
-            pystray.MenuItem("Storico", self.show_history),
+            pystray.MenuItem("History", self.show_history),
             pystray.MenuItem("Whitelist", self.show_whitelist),
-            pystray.MenuItem("Esci", self.quit_app),
+            pystray.MenuItem("Quit", self.quit_app),
         )
 
         self.icon = pystray.Icon(
-            "agentic_scanner",
+            "phalanx",
             self.create_icon(),
-            "Agentic Host Scanner",
+            "Phalanx",
             menu,
         )
 
