@@ -11,7 +11,9 @@ from plyer import notification
 from core.db.manager import DatabaseManager
 from core.ai.agent import ScannerAgent
 from core.config import DEFAULT_SCAN_PATHS
+from core.settings import Settings
 from core.tools.zimmerman_downloader import ZimmermanDownloader
+from core.watcher.download_watcher import DownloadWatcher
 from app.ui import ActionPendingWindow, HistoryWindow, WhitelistWindow
 
 
@@ -19,11 +21,13 @@ class TrayApp:
     def __init__(self):
         self.db = DatabaseManager()
         self.agent = ScannerAgent(self.db)
+        self.settings = Settings()
         self.icon = None
         self.running = True
         self.pending_window = None
         self.history_window = None
         self.whitelist_window = None
+        self.watcher = None
 
     def create_icon(self):
         img = Image.new("RGB", (64, 64), color=(30, 30, 30))
@@ -42,6 +46,35 @@ class TrayApp:
             )
         except Exception:
             pass
+
+    def _get_watched_folders(self):
+        folders = [str(Path.home() / "Downloads")]
+        folders.extend(self.settings.watched_folders)
+        # Deduplicate and keep only existing dirs
+        seen = set()
+        result = []
+        for f in folders:
+            p = Path(f)
+            if p.exists() and p.is_dir() and str(p) not in seen:
+                seen.add(str(p))
+                result.append(str(p))
+        return result
+
+    def start_watcher(self):
+        folders = self._get_watched_folders()
+        if not folders:
+            return
+
+        def on_download(path: str):
+            self.notify("Download detected", f"Scanning new file: {Path(path).name}")
+            threading.Thread(
+                target=self._do_scan,
+                args=([path], False),
+                daemon=True,
+            ).start()
+
+        self.watcher = DownloadWatcher(folders, on_download)
+        self.watcher.start()
 
     def check_pending_actions(self):
         while self.running:
@@ -121,6 +154,8 @@ class TrayApp:
 
     def quit_app(self, icon, item):
         self.running = False
+        if self.watcher:
+            self.watcher.stop()
         icon.stop()
 
     def run(self):
@@ -142,6 +177,7 @@ class TrayApp:
         )
 
         threading.Thread(target=self.check_pending_actions, daemon=True).start()
+        self.start_watcher()
 
         self.icon.run()
 
