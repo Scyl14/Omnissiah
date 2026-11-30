@@ -74,6 +74,13 @@ Settings are stored in `~/.agentic-host-scanner/settings.json`.
 
 - `auto_approve` (bool): if `true`, malicious actions are executed immediately without user confirmation.
 
+## Packaging
+
+Simple PyInstaller scripts are available in the `packaging/` folder:
+
+- Windows: `packaging/build_windows.ps1` → `dist/AgenticHostScanner.exe`
+- Linux: `packaging/build_linux.sh` → `dist/AgenticHostScanner`
+
 ## Architecture Overview
 
 - **Detection layer**: ClamAV, YARA, OSQuery (+ Zimmerman suite on-demand per Full Aggressive Scan)
@@ -83,17 +90,18 @@ Settings are stored in `~/.agentic-host-scanner/settings.json`.
 
 ## Status
 
-Core + full UI + real scanners + action execution + settings + Zimmerman downloader:
+Core + full UI + real scanners + action execution + settings + Zimmerman downloader + packaging scripts:
 - SQLite schema + Database manager (whitelist, last 10 scans, Action Pending)
 - Real scanner wrappers: ClamAV, YARA, OSQuery (+ Zimmerman skeleton)
 - AI agent orchestrator with real Ollama integration, 3 clear response states, and auto-approve support
-- System tray app with notifications, Action Pending, color-coded History, Whitelist window, and **on-demand Zimmerman download**
+- System tray app with notifications, Action Pending, color-coded History, Whitelist window, and on-demand Zimmerman download
 - Action Executor (delete / quarantine / kill_process)
 - Settings manager (`auto_approve`)
 - Installers with Ollama download + model pull
+- **Packaging scripts** (PyInstaller for Windows and Linux)
 - Prompt template, configuration, requirements
 
-Next: finalize remaining tool download URLs and packaging.
+Next: finalize remaining tool download URLs and create a full self-contained installer.
 
 ## License
 
