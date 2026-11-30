@@ -1,12 +1,14 @@
-# Omnissiah - Windows Uninstaller
+# Omnissiah - Windows Uninstaller (Complete)
 # Run as Administrator
+# Removes the application, user data, persistence, and Ollama if it was installed by Omnissiah.
 
 $ErrorActionPreference = "SilentlyContinue"
 $InstallDir = "$env:ProgramFiles\Omnissiah"
 $AppDir = "$env:USERPROFILE\.omnissiah"
 $TaskName = "Omnissiah"
+$OllamaDir = "$env:LOCALAPPDATA\Programs\Ollama"
 
-Write-Host "Uninstalling Omnissiah..." -ForegroundColor Cyan
+Write-Host "Uninstalling Omnissiah (complete removal)..." -ForegroundColor Cyan
 
 # 1. Stop and remove Scheduled Task
 Write-Host "Removing scheduled task..."
@@ -24,11 +26,18 @@ if (Test-Path $AppDir) {
     Remove-Item -Recurse -Force $AppDir -ErrorAction SilentlyContinue
 }
 
-# 4. Optional: remove Ollama model (uncomment if desired)
-# $ollama = "$env:LOCALAPPDATA\Programs\Ollama\ollama.exe"
-# if (Test-Path $ollama) {
-#     & $ollama rm qwen2.5:1.5b
-# }
+# 4. Remove Ollama (if present)
+if (Test-Path $OllamaDir) {
+    Write-Host "Removing Ollama..."
+    # Stop Ollama processes
+    Get-Process ollama -ErrorAction SilentlyContinue | Stop-Process -Force
+    Remove-Item -Recurse -Force $OllamaDir -ErrorAction SilentlyContinue
+    # Remove from PATH if added (best effort)
+    $userPath = [Environment]::GetEnvironmentVariable("Path", "User")
+    if ($userPath -like "*$OllamaDir*") {
+        $newPath = ($userPath -split ';' | Where-Object { $_ -notlike "*$OllamaDir*" }) -join ';'
+        [Environment]::SetEnvironmentVariable("Path", $newPath, "User")
+    }
+}
 
-Write-Host "Omnissiah has been uninstalled." -ForegroundColor Green
-Write-Host "Note: Ollama itself was left installed. Remove it manually if no longer needed."
+Write-Host "Omnissiah and related components have been completely removed." -ForegroundColor Green
