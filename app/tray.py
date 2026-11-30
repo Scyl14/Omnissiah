@@ -14,7 +14,7 @@ from core.config import DEFAULT_SCAN_PATHS
 from core.settings import Settings
 from core.tools.zimmerman_downloader import ZimmermanDownloader
 from core.watcher.download_watcher import DownloadWatcher
-from app.ui import ActionPendingWindow, HistoryWindow, WhitelistWindow
+from app.ui import ActionPendingWindow, HistoryWindow, WhitelistWindow, WatchedFoldersWindow
 
 
 class TrayApp:
@@ -27,6 +27,7 @@ class TrayApp:
         self.pending_window = None
         self.history_window = None
         self.whitelist_window = None
+        self.watched_window = None
         self.watcher = None
 
     def create_icon(self):
@@ -152,6 +153,13 @@ class TrayApp:
             self.whitelist_window.window.lift()
             self.whitelist_window.refresh()
 
+    def show_watched_folders(self, icon, item):
+        if self.watched_window is None or not self.watched_window.window.winfo_exists():
+            self.watched_window = WatchedFoldersWindow(self.settings)
+        else:
+            self.watched_window.window.lift()
+            self.watched_window.refresh()
+
     def quit_app(self, icon, item):
         self.running = False
         if self.watcher:
@@ -166,6 +174,7 @@ class TrayApp:
             pystray.MenuItem("Action Pending", self.show_pending),
             pystray.MenuItem("History", self.show_history),
             pystray.MenuItem("Whitelist", self.show_whitelist),
+            pystray.MenuItem("Watched Folders", self.show_watched_folders),
             pystray.MenuItem("Quit", self.quit_app),
         )
 
