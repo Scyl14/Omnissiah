@@ -9,6 +9,7 @@ DEFAULTS = {
     "auto_approve": False,
     "default_model": "qwen2.5:1.5b",
     "scan_interval_hours": 24,
+    "watched_folders": [],  # extra folders to watch (Downloads is always included)
 }
 
 
@@ -39,3 +40,17 @@ class Settings:
     @property
     def auto_approve(self) -> bool:
         return bool(self.data.get("auto_approve", False))
+
+    @property
+    def watched_folders(self) -> list:
+        return list(self.data.get("watched_folders", []))
+
+    def add_watched_folder(self, path: str):
+        folders = self.watched_folders
+        if path not in folders:
+            folders.append(path)
+            self.set("watched_folders", folders)
+
+    def remove_watched_folder(self, path: str):
+        folders = [f for f in self.watched_folders if f != path]
+        self.set("watched_folders", folders)
