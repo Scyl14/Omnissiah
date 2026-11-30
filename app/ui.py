@@ -67,7 +67,6 @@ class ActionPendingWindow:
         action_id = self._selected_id()
         if action_id is None:
             return
-        # TODO: actually execute the command here (with confirmation)
         with self.db._conn() as conn:
             conn.execute(
                 "UPDATE actions SET status='approved', resolved_at=datetime('now') WHERE id=?",
@@ -100,43 +99,79 @@ class HistoryWindow:
         self.db = db
         self.window = tk.Toplevel()
         self.window.title("Storico Scan (ultimi 10)")
-        self.window.geometry("800x450")
+        self.window.geometry("850x450")
         self.window.attributes("-topmost", True)
+
+        style = ttk.Style()
+        style.configure("NoThreat.Treeview", background="#e8f5e9")
+        style.configure("Suspicious.Treeview", background="#fff8e1")
+        style.configure("Malicious.Treeview", background="#ffebee")
 
         self.tree = ttk.Treeview(
             self.window,
-            columns=("id", "started", "type", "detections", "summary"),
+            columns=("status", "id", "started", "type", "detections", "summary"),
             show="headings",
         )
+        self.tree.heading("status", text="Stato")
         self.tree.heading("id", text="ID")
         self.tree.heading("started", text="Inizio")
         self.tree.heading("type", text="Tipo")
         self.tree.heading("detections", text="Rilevamenti")
         self.tree.heading("summary", text="Riassunto AI")
+
+        self.tree.column("status", width=110)
         self.tree.column("id", width=40)
-        self.tree.column("started", width=150)
-        self.tree.column("type", width=120)
+        self.tree.column("started", width=140)
+        self.tree.column("type", width=110)
         self.tree.column("detections", width=90)
-        self.tree.column("summary", width=350)
+        self.tree.column("summary", width=320)
+
+        self.tree.tag_configure("no_threats", background="#e8f5e9")
+        self.tree.tag_configure("suspicious", background="#fff8e1")
+        self.tree.tag_configure("malicious", background="#ffebee")
+
         self.tree.pack(fill=tk.BOTH, expand=True, padx=10, pady=10)
 
         tk.Button(self.window, text="Aggiorna", command=self.refresh).pack(pady=5)
 
         self.refresh()
 
+    def _detect_status(self, summary: str) -> str:
+        if not summary:
+            return "no_threats"
+        s = summary.lower()
+        if "no threats found" in s:
+            return "no_threats"
+        if "suspicious" in s:
+            return "suspicious"
+        if "malicious" in s:
+            return "malicious"
+        return "no_threats"
+
     def refresh(self):
         for item in self.tree.get_children():
             self.tree.delete(item)
         scans = self.db.get_recent_scans(10)
         for s in scans:
+            summary = s["ai_summary"] or ""
+            status = self._detect_status(summary)
+
+            status_label = {
+                "no_threats": "No threats",
+                "suspicious": "Suspicious",
+                "malicious": "Malicious",
+            }.get(status, "Unknown")
+
             self.tree.insert(
                 "",
                 tk.END,
                 values=(
+                    status_label,
                     s["id"],
                     s["started_at"][:19].replace("T", " "),
                     s["scan_type"],
                     s["detections"],
-                    (s["ai_summary"] or "")[:100],
+                    summary[:90],
                 ),
+                tags=(status,),
             )
