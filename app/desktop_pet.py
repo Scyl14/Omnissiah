@@ -1,7 +1,6 @@
-"""Windows-only desktop pet (servoskull). Transparent, borderless, always on top."""
+"""Windows-only desktop pet (servoskull). Transparent, borderless, always on top. Static in corner with speech balloon."""
 
 import os
-import random
 import threading
 from pathlib import Path
 from typing import Optional, List
@@ -19,7 +18,7 @@ if os.name != "nt":
             pass
 else:
     import tkinter as tk
-    from PIL import Image, ImageTk
+    from PIL import Image, ImageTk, ImageDraw, ImageFont
 
     class DesktopPet:
         def __init__(self, settings):
@@ -27,30 +26,22 @@ else:
             self.root: Optional[tk.Tk] = None
             self.running = False
             self.thread: Optional[threading.Thread] = None
-            self.size = 200
+            self.pet_size = 220
             self.frames: List[ImageTk.PhotoImage] = []
             self.frame_index = 0
             self.canvas = None
             self.image_id = None
-            # Look for frames in assets/pet/
+            self.balloon_id = None
             self.assets_dir = Path(__file__).parent.parent / "assets" / "pet"
+            self._balloon_after = None
 
         def _load_frames(self):
             if not self.assets_dir.exists():
                 return
-            paths = sorted(self.assets_dir.glob("frame_*.png")) + sorted(self.assets_dir.glob("frame_*.jpg"))
-            for p in paths[:8]:
+            paths = sorted(self.assets_dir.glob("frame_*.png"))
+            for p in paths[:40]:
                 try:
-                    img = Image.open(p).convert("RGBA").resize((self.size, self.size), Image.NEAREST)
-                    # Make pure black transparent
-                    datas = img.getdata()
-                    new_data = []
-                    for item in datas:
-                        if item[0] < 15 and item[1] < 15 and item[2] < 15:
-                            new_data.append((0, 0, 0, 0))
-                        else:
-                            new_data.append(item)
-                    img.putdata(new_data)
+                    img = Image.open(p).convert("RGBA").resize((self.pet_size, self.pet_size), Image.NEAREST)
                     self.frames.append(ImageTk.PhotoImage(img))
                 except Exception:
                     continue
@@ -74,8 +65,38 @@ else:
                     pass
 
         def show_message(self, text: str):
-            # Speech bubble can be added later as a second transparent window
-            print(f"[Pet] {text}")
+            if not self.root or not self.running:
+                return
+            # Schedule on the Tk thread
+            self.root.after(0, lambda: self._show_balloon(text))
+
+        def _show_balloon(self, text: str):
+            if not self.canvas:
+                return
+            # Remove previous balloon
+            if self.balloon_id:
+                self.canvas.delete(self.balloon_id)
+                self.balloon_id = None
+            if self._balloon_after:
+                self.root.after_cancel(self._balloon_after)
+
+            # Simple balloon as text above the skull
+            self.balloon_id = self.canvas.create_text(
+                self.pet_size // 2,
+                30,
+                text=text[:80],
+                fill="white",
+                font=("Consolas", 9),
+                width=self.pet_size - 20,
+                justify="center",
+            )
+            # Auto-hide after 6 seconds
+            self._balloon_after = self.root.after(6000, self._hide_balloon)
+
+        def _hide_balloon(self):
+            if self.balloon_id and self.canvas:
+                self.canvas.delete(self.balloon_id)
+                self.balloon_id = None
 
         def _animate(self):
             if not self.running or not self.frames or not self.canvas:
@@ -83,7 +104,7 @@ else:
             self.frame_index = (self.frame_index + 1) % len(self.frames)
             if self.image_id:
                 self.canvas.itemconfig(self.image_id, image=self.frames[self.frame_index])
-            self.root.after(180, self._animate)
+            self.root.after(120, self._animate)
 
         def _run(self):
             self.root = tk.Tk()
@@ -94,14 +115,15 @@ else:
 
             screen_w = self.root.winfo_screenwidth()
             screen_h = self.root.winfo_screenheight()
-            x = random.randint(50, max(60, screen_w - self.size - 50))
-            y = random.randint(50, max(60, screen_h - self.size - 50))
-            self.root.geometry(f"{self.size}x{self.size}+{x}+{y}")
+            # Fixed bottom-right corner
+            x = screen_w - self.pet_size - 30
+            y = screen_h - self.pet_size - 80
+            self.root.geometry(f"{self.pet_size}x{self.pet_size}+{x}+{y}")
 
             self.canvas = tk.Canvas(
                 self.root,
-                width=self.size,
-                height=self.size,
+                width=self.pet_size,
+                height=self.pet_size,
                 bg="black",
                 highlightthickness=0,
             )
@@ -109,22 +131,11 @@ else:
 
             self._load_frames()
             if self.frames:
-                self.image_id = self.canvas.create_image(self.size // 2, self.size // 2, image=self.frames[0])
-                self.root.after(180, self._animate)
+                self.image_id = self.canvas.create_image(
+                    self.pet_size // 2, self.pet_size // 2 + 20, image=self.frames[0]
+                )
+                self.root.after(120, self._animate)
             else:
-                # Fallback placeholder
-                self.canvas.create_oval(30, 30, 170, 170, fill="#3a3a3a", outline="")
+                self.canvas.create_oval(40, 40, 180, 180, fill="#3a3a3a", outline="")
 
-            def move_loop():
-                if not self.running or not self.settings.pet_movement:
-                    return
-                try:
-                    nx = random.randint(50, max(60, screen_w - self.size - 50))
-                    ny = random.randint(50, max(60, screen_h - self.size - 50))
-                    self.root.geometry(f"{self.size}x{self.size}+{nx}+{ny}")
-                except Exception:
-                    pass
-                self.root.after(90000, move_loop)
-
-            self.root.after(3000, move_loop)
             self.root.mainloop()
