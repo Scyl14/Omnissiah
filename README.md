@@ -4,6 +4,7 @@ Lightweight, fully local AI-powered antivirus / forensic scanner for Windows and
 
 The goal is a simple installer that the user runs with administrative privileges. It then automatically:
 
+- Downloads and installs a portable Python runtime (if not already present)
 - Downloads and installs the required open-source detection tools (ClamAV, YARA, OSQuery)
 - Downloads a small local LLM model (via Ollama)
 - Sets up persistent background scanning
@@ -16,6 +17,20 @@ The goal is a simple installer that the user runs with administrative privileges
 - **User in control** — AI proposes actions; user approves or rejects (with optional auto mode in settings)
 - **Cross-platform** — Windows + Linux with platform-specific detection adaptations
 - **Open-source stack** — ClamAV + YARA + OSQuery + local LLM
+- **Zero external dependencies** — the installer brings its own Python runtime
+
+## Installer Strategy
+
+The installer is a single script (PowerShell on Windows, Bash on Linux) that the user runs with administrative privileges. It handles everything automatically:
+
+1. Checks / installs a **portable Python runtime** (embeddable on Windows, python-build-standalone or equivalent on Linux). No reliance on system Python.
+2. Creates an isolated environment and installs Python dependencies.
+3. Downloads Ollama and a small local model.
+4. Downloads and configures ClamAV, YARA, and OSQuery.
+5. Sets up persistence (Scheduled Task on Windows, systemd user/service on Linux).
+6. Launches the tray application.
+
+Zimmerman tools are **not** included in the installer. They are downloaded on-demand only when the user activates the Full Aggressive Scan feature in settings.
 
 ## Planned Features
 
@@ -38,7 +53,7 @@ Feature opzionale e manuale, attivabile dall’utente nelle impostazioni.
 - Lo scan normale resta sempre leggero (solo ClamAV + YARA + OSQuery).
 - Il Full Aggressive Scan aggiunge i parser forensi di Zimmerman per un’analisi più approfondita.
 
-### Tool Zimmerman inclusi (proposta iniziale)
+### Tool Zimmerman inclusi
 
 - Prefetch Parser
 - AmcacheParser
@@ -53,11 +68,11 @@ Feature opzionale e manuale, attivabile dall’utente nelle impostazioni.
 - **Detection layer**: ClamAV, YARA, OSQuery (+ Zimmerman suite on-demand per Full Aggressive Scan)
 - **AI layer**: Small local model via Ollama (tool-calling capable)
 - **App layer**: Cross-platform desktop app (Tauri or Python + system tray)
-- **Installers**: Self-contained setup that downloads dependencies and configures persistence
+- **Installers**: Self-contained setup that downloads a portable Python runtime + all other dependencies and configures persistence
 
 ## Status
 
-Early stage — repository initialized. Core design and architecture defined. Full Aggressive Scan design locked. Implementation starting next.
+Early stage — repository initialized. Core design, Full Aggressive Scan, and installer strategy (including portable Python) defined. Implementation starting next.
 
 ## License
 
