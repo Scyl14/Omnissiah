@@ -1,0 +1,27 @@
+# Core dependencies for Agentic Host Scanner
+# Python 3.10+
+
+# Database
+# (sqlite3 is in the standard library)
+
+# HTTP / downloads
+requests>=2.31.0
+
+# YAML / config
+pyyaml>=6.0
+
+# System tray (cross-platform)
+pystray>=0.19.5
+Pillow>=10.0.0
+
+# Notifications
+plyer>=2.1.0
+
+# Optional: better process management
+psutil>=5.9.0
+
+# For future LLM integration (Ollama uses HTTP, but we keep this for structured output)
+pydantic>=2.0.0
+
+# Logging
+loguru>=0.7.0
