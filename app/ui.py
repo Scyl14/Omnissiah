@@ -1,4 +1,4 @@
-"""Simple Tkinter windows for Action Pending, Scan History and Whitelist."""
+"""Tkinter windows for Action Pending, Scan History and Whitelist."""
 
 import tkinter as tk
 from tkinter import ttk, messagebox, simpledialog
@@ -24,9 +24,9 @@ class ActionPendingWindow:
             show="headings",
         )
         self.tree.heading("id", text="ID")
-        self.tree.heading("type", text="Tipo")
-        self.tree.heading("command", text="Comando")
-        self.tree.heading("description", text="Descrizione")
+        self.tree.heading("type", text="Type")
+        self.tree.heading("command", text="Command")
+        self.tree.heading("description", text="Description")
         self.tree.column("id", width=50)
         self.tree.column("type", width=100)
         self.tree.column("command", width=250)
@@ -36,9 +36,9 @@ class ActionPendingWindow:
         btn_frame = tk.Frame(self.window)
         btn_frame.pack(pady=10)
 
-        tk.Button(btn_frame, text="Approva selezionata", command=self.approve).pack(side=tk.LEFT, padx=5)
-        tk.Button(btn_frame, text="Rifiuta selezionata", command=self.reject).pack(side=tk.LEFT, padx=5)
-        tk.Button(btn_frame, text="Aggiorna", command=self.refresh).pack(side=tk.LEFT, padx=5)
+        tk.Button(btn_frame, text="Approve Selected", command=self.approve).pack(side=tk.LEFT, padx=5)
+        tk.Button(btn_frame, text="Reject Selected", command=self.reject).pack(side=tk.LEFT, padx=5)
+        tk.Button(btn_frame, text="Refresh", command=self.refresh).pack(side=tk.LEFT, padx=5)
 
         self.refresh()
 
@@ -61,7 +61,7 @@ class ActionPendingWindow:
     def _selected_action(self):
         sel = self.tree.selection()
         if not sel:
-            messagebox.showwarning("Selezione", "Seleziona un'azione.")
+            messagebox.showwarning("Selection", "Select an action.")
             return None
         values = self.tree.item(sel[0])["values"]
         return {
@@ -77,8 +77,8 @@ class ActionPendingWindow:
             return
 
         confirm = messagebox.askyesno(
-            "Conferma",
-            f"Vuoi davvero eseguire questa azione?\n\nTipo: {action['action_type']}\nComando: {action['command']}"
+            "Confirm",
+            f"Do you really want to execute this action?\n\nType: {action['action_type']}\nCommand: {action['command']}"
         )
         if not confirm:
             return
@@ -98,9 +98,9 @@ class ActionPendingWindow:
             conn.commit()
 
         if success:
-            messagebox.showinfo("Eseguita", msg)
+            messagebox.showinfo("Executed", msg)
         else:
-            messagebox.showerror("Errore", msg)
+            messagebox.showerror("Error", msg)
 
         self.refresh()
         if self.on_update:
@@ -116,7 +116,7 @@ class ActionPendingWindow:
                 (action["id"],),
             )
             conn.commit()
-        messagebox.showinfo("Rifiutata", f"Azione {action['id']} rifiutata.")
+        messagebox.showinfo("Rejected", f"Action {action['id']} rejected.")
         self.refresh()
         if self.on_update:
             self.on_update()
@@ -126,7 +126,7 @@ class HistoryWindow:
     def __init__(self, db: DatabaseManager):
         self.db = db
         self.window = tk.Toplevel()
-        self.window.title("Storico Scan (ultimi 10)")
+        self.window.title("Scan History (last 10)")
         self.window.geometry("850x450")
         self.window.attributes("-topmost", True)
 
@@ -135,12 +135,12 @@ class HistoryWindow:
             columns=("status", "id", "started", "type", "detections", "summary"),
             show="headings",
         )
-        self.tree.heading("status", text="Stato")
+        self.tree.heading("status", text="Status")
         self.tree.heading("id", text="ID")
-        self.tree.heading("started", text="Inizio")
-        self.tree.heading("type", text="Tipo")
-        self.tree.heading("detections", text="Rilevamenti")
-        self.tree.heading("summary", text="Riassunto AI")
+        self.tree.heading("started", text="Started")
+        self.tree.heading("type", text="Type")
+        self.tree.heading("detections", text="Detections")
+        self.tree.heading("summary", text="AI Summary")
 
         self.tree.column("status", width=110)
         self.tree.column("id", width=40)
@@ -155,7 +155,7 @@ class HistoryWindow:
 
         self.tree.pack(fill=tk.BOTH, expand=True, padx=10, pady=10)
 
-        tk.Button(self.window, text="Aggiorna", command=self.refresh).pack(pady=5)
+        tk.Button(self.window, text="Refresh", command=self.refresh).pack(pady=5)
 
         self.refresh()
 
@@ -214,10 +214,10 @@ class WhitelistWindow:
             show="headings",
         )
         self.tree.heading("id", text="ID")
-        self.tree.heading("path", text="Percorso")
+        self.tree.heading("path", text="Path")
         self.tree.heading("hash", text="SHA256")
-        self.tree.heading("rule", text="Regola")
-        self.tree.heading("reason", text="Motivo")
+        self.tree.heading("rule", text="Rule")
+        self.tree.heading("reason", text="Reason")
         self.tree.column("id", width=40)
         self.tree.column("path", width=250)
         self.tree.column("hash", width=120)
@@ -228,10 +228,10 @@ class WhitelistWindow:
         btn_frame = tk.Frame(self.window)
         btn_frame.pack(pady=8)
 
-        tk.Button(btn_frame, text="Aggiungi percorso", command=self.add_path).pack(side=tk.LEFT, padx=5)
-        tk.Button(btn_frame, text="Aggiungi regola", command=self.add_rule).pack(side=tk.LEFT, padx=5)
-        tk.Button(btn_frame, text="Rimuovi selezionato", command=self.remove).pack(side=tk.LEFT, padx=5)
-        tk.Button(btn_frame, text="Aggiorna", command=self.refresh).pack(side=tk.LEFT, padx=5)
+        tk.Button(btn_frame, text="Add Path", command=self.add_path).pack(side=tk.LEFT, padx=5)
+        tk.Button(btn_frame, text="Add Rule", command=self.add_rule).pack(side=tk.LEFT, padx=5)
+        tk.Button(btn_frame, text="Remove Selected", command=self.remove).pack(side=tk.LEFT, padx=5)
+        tk.Button(btn_frame, text="Refresh", command=self.refresh).pack(side=tk.LEFT, padx=5)
 
         self.refresh()
 
@@ -255,23 +255,23 @@ class WhitelistWindow:
                 )
 
     def add_path(self):
-        path = simpledialog.askstring("Whitelist", "Percorso da aggiungere:")
+        path = simpledialog.askstring("Whitelist", "Path to add:")
         if path:
-            reason = simpledialog.askstring("Motivo", "Motivo (opzionale):") or ""
+            reason = simpledialog.askstring("Reason", "Reason (optional):") or ""
             self.db.add_to_whitelist(path=path, reason=reason)
             self.refresh()
 
     def add_rule(self):
-        rule = simpledialog.askstring("Whitelist", "Nome regola da ignorare:")
+        rule = simpledialog.askstring("Whitelist", "Rule name to ignore:")
         if rule:
-            reason = simpledialog.askstring("Motivo", "Motivo (opzionale):") or ""
+            reason = simpledialog.askstring("Reason", "Reason (optional):") or ""
             self.db.add_to_whitelist(rule=rule, reason=reason)
             self.refresh()
 
     def remove(self):
         sel = self.tree.selection()
         if not sel:
-            messagebox.showwarning("Selezione", "Seleziona una voce.")
+            messagebox.showwarning("Selection", "Select an entry.")
             return
         item_id = int(self.tree.item(sel[0])["values"][0])
         with self.db._conn() as conn:
